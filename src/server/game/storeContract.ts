@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { configFor } from '../../shared/engine/config';
 import { boardScore, type GameStore, type RouteRecord, type RunRecord } from './store';
 
 const ISLAND = '2026-12-01';
@@ -14,6 +15,7 @@ function run(overrides: Partial<RunRecord> = {}): RunRecord {
     finished: false,
     startedAt: 1000,
     finishedAt: null,
+    outcome: null,
     ...overrides,
   };
 }
@@ -34,9 +36,9 @@ export function describeStore(name: string, make: () => GameStore): void {
       expect(await store.getRun(ISLAND, 't2_ann', false)).toBeNull();
     });
 
-    it('returns a saved run, keeping official and practice runs apart', async () => {
-      await store.saveRun(run());
-      await store.saveRun(run({ practice: true, choices: [30], startedAt: 2000 }));
+    it('returns a created run, keeping official and practice runs apart', async () => {
+      expect(await store.createRun(run())).toBe(true);
+      expect(await store.createRun(run({ practice: true, choices: [30], startedAt: 2000 }))).toBe(true);
       expect(await store.getRun(ISLAND, 't2_ann', false)).toEqual(run());
       expect((await store.getRun(ISLAND, 't2_ann', true))?.choices).toEqual([30]);
       expect(await store.getRun(ISLAND, 't2_bob', false)).toBeNull();
@@ -44,10 +46,40 @@ export function describeStore(name: string, make: () => GameStore): void {
     });
 
     it('hands out copies, so changing a returned run does not change the stored one', async () => {
-      await store.saveRun(run());
+      await store.createRun(run());
       const loaded = await store.getRun(ISLAND, 't2_ann', false);
       loaded!.choices.push(99);
       expect((await store.getRun(ISLAND, 't2_ann', false))?.choices).toEqual([16]);
+    });
+
+    it('creates a run only once, keeping the first lobby', async () => {
+      expect(await store.createRun(run({ startedAt: 1000 }))).toBe(true);
+      expect(await store.createRun(run({ startedAt: 2000 }))).toBe(false);
+      expect((await store.getRun(ISLAND, 't2_ann', false))?.startedAt).toBe(1000);
+    });
+
+    it('replaces a practice run only once it is finished', async () => {
+      await store.createRun(run({ practice: true, startedAt: 1000, choices: [] }));
+      expect(await store.createRun(run({ practice: true, startedAt: 2000, choices: [] }))).toBe(false);
+      expect(await store.saveRun(run({ practice: true, startedAt: 1000, choices: [16], finished: true, finishedAt: 1500 }), 0)).toBe(true);
+      expect(await store.createRun(run({ practice: true, startedAt: 3000, choices: [] }))).toBe(true);
+      expect((await store.getRun(ISLAND, 't2_ann', true))?.startedAt).toBe(3000);
+    });
+
+    it('never replaces a finished official run', async () => {
+      await store.createRun(run({ choices: [] }));
+      await store.saveRun(run({ choices: [16], finished: true, finishedAt: 1500 }), 0);
+      expect(await store.createRun(run({ startedAt: 9000, choices: [] }))).toBe(false);
+    });
+
+    it('saves a move only onto the run and round it was made for', async () => {
+      expect(await store.saveRun(run({ choices: [16] }), 0)).toBe(false);
+      await store.createRun(run({ choices: [] }));
+      expect(await store.saveRun(run({ choices: [16] }), 0)).toBe(true);
+      expect(await store.saveRun(run({ choices: [30] }), 0)).toBe(false);
+      expect(await store.saveRun(run({ choices: [16, 17], startedAt: 4444 }), 1)).toBe(false);
+      expect((await store.getRun(ISLAND, 't2_ann', false))?.choices).toEqual([16]);
+      expect(await store.saveRun(run({ choices: [16, 17] }), 1)).toBe(true);
     });
 
     it('keeps the first route a user records on an island', async () => {
@@ -83,21 +115,31 @@ export function describeStore(name: string, make: () => GameStore): void {
       expect(boardScore(route('x', { gear: 5, hearts: 2 }))).toBeLessThan(boardScore(route('x', { gear: 5, hearts: 1 })));
     });
 
-    it('counts landings per square', async () => {
+    it('counts each recorded route\'s landing square, once', async () => {
       expect(await store.landings(ISLAND)).toEqual(new Array(49).fill(0));
-      await store.addLanding(ISLAND, 16);
-      await store.addLanding(ISLAND, 16);
-      await store.addLanding(ISLAND, 3);
+      await store.addRoute(ISLAND, route('t2_ann', { route: [16, 17] }));
+      await store.addRoute(ISLAND, route('t2_bob', { route: [16, 17, 24] }));
+      await store.addRoute(ISLAND, route('t2_cat', { route: [3] }));
+      await store.addRoute(ISLAND, route('t2_ann', { route: [40] }));
       const landings = await store.landings(ISLAND);
       expect(landings[16]).toBe(2);
       expect(landings[3]).toBe(1);
+      expect(landings[40]).toBe(0);
       expect(landings).toHaveLength(49);
     });
 
+    it('pins an island\'s rules the first time and returns the pinned ones afterwards', async () => {
+      const first = { twist: 'three-hearts' as const, config: configFor('three-hearts') };
+      const second = { twist: 'fog' as const, config: configFor('fog') };
+      expect(await store.pinIslandRules(ISLAND, first)).toEqual(first);
+      expect(await store.pinIslandRules(ISLAND, second)).toEqual(first);
+      expect(await store.pinIslandRules('2026-12-02', second)).toEqual(second);
+    });
+
     it('starts a player with empty stats and keeps what is saved', async () => {
-      expect(await store.getStats('t2_ann')).toEqual({ streak: 0, lastIslandId: null, runs: 0, wins: 0 });
-      await store.saveStats('t2_ann', { streak: 3, lastIslandId: ISLAND, runs: 4, wins: 1 });
-      expect(await store.getStats('t2_ann')).toEqual({ streak: 3, lastIslandId: ISLAND, runs: 4, wins: 1 });
+      expect(await store.getStats('t2_ann')).toEqual({ streak: 0, lastPlayedOn: null, runs: 0, wins: 0 });
+      await store.saveStats('t2_ann', { streak: 3, lastPlayedOn: ISLAND, runs: 4, wins: 1 });
+      expect(await store.getStats('t2_ann')).toEqual({ streak: 3, lastPlayedOn: ISLAND, runs: 4, wins: 1 });
       expect((await store.getStats('t2_bob')).runs).toBe(0);
     });
 
@@ -116,7 +158,6 @@ export function describeStore(name: string, make: () => GameStore): void {
 
     it('keeps islands separate', async () => {
       await store.addRoute(ISLAND, route('t2_ann'));
-      await store.addLanding(ISLAND, 16);
       expect(await store.routeCount('2026-12-02')).toBe(0);
       expect(await store.leaderboard('2026-12-02', 10)).toEqual([]);
       expect((await store.landings('2026-12-02'))[16]).toBe(0);

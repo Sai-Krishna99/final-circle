@@ -1,3 +1,4 @@
+import type { GameConfig, TwistId } from '../../shared/engine/config';
 import type { Cell } from '../../shared/engine/grid';
 import type { PersonaKind } from '../../shared/engine/house';
 
@@ -6,6 +7,23 @@ export type Seat =
   | { kind: 'you' }
   | { kind: 'route'; username: string; route: Cell[] }
   | { kind: 'house'; name: string; persona: PersonaKind };
+
+/** How a finished run ended for the player. */
+export interface RunOutcome {
+  place: number;
+  shared: boolean;
+  players: number;
+  gear: number;
+  hearts: number;
+  /** Seats that finished first. */
+  winners: number[];
+}
+
+/** The rules an island is played by, fixed the first time anyone opens it. */
+export interface IslandRules {
+  twist: TwistId;
+  config: GameConfig;
+}
 
 /** A run as stored: its fixed lobby and the player's choices so far. The match is rebuilt from these. */
 export interface RunRecord {
@@ -19,6 +37,8 @@ export interface RunRecord {
   finished: boolean;
   startedAt: number;
   finishedAt: number | null;
+  /** Set when the run finishes, so the result shown never changes afterwards. */
+  outcome: RunOutcome | null;
 }
 
 /** A finished official run: an opponent for later players and a leaderboard entry. */
@@ -37,8 +57,8 @@ export interface RouteRecord {
 
 export interface PlayerStats {
   streak: number;
-  /** The last day (as an island id) on which the player finished an official run. */
-  lastIslandId: string | null;
+  /** The last UTC day (YYYY-MM-DD) on which the player finished an official run. */
+  lastPlayedOn: string | null;
   runs: number;
   wins: number;
 }
@@ -46,8 +66,20 @@ export interface PlayerStats {
 /** Everything the game keeps. Each method maps onto Redis strings, hashes and sorted sets. */
 export interface GameStore {
   getRun(islandId: string, userId: string, practice: boolean): Promise<RunRecord | null>;
-  saveRun(run: RunRecord): Promise<void>;
-  /** Returns false, changing nothing, if this user already has a route on this island. */
+  /**
+   * Stores a new run. Returns false, changing nothing, if one is already stored for this island,
+   * user and kind, unless the stored one is a finished practice run, which is replaced.
+   */
+  createRun(run: RunRecord): Promise<boolean>;
+  /**
+   * Stores a run's next state. Returns false, changing nothing, unless the stored run has the same
+   * `startedAt` and exactly `expectedChoices` choices. This is what stops a repeated request.
+   */
+  saveRun(run: RunRecord, expectedChoices: number): Promise<boolean>;
+  /**
+   * Records a finished official run and counts its landing square, as one step. Returns false,
+   * changing nothing, if this user already has a route on this island.
+   */
   addRoute(islandId: string, route: RouteRecord): Promise<boolean>;
   /** Newest first. */
   recentRoutes(islandId: string, limit: number): Promise<RouteRecord[]>;
@@ -55,7 +87,6 @@ export interface GameStore {
   /** Best first: place, then gear, then hearts, then earlier finish. */
   leaderboard(islandId: string, limit: number): Promise<RouteRecord[]>;
   getRoute(islandId: string, userId: string): Promise<RouteRecord | null>;
-  addLanding(islandId: string, cell: Cell): Promise<void>;
   /** 49 counts, one per square. */
   landings(islandId: string): Promise<number[]>;
   getStats(userId: string): Promise<PlayerStats>;
@@ -63,6 +94,8 @@ export interface GameStore {
   getWinner(islandId: string): Promise<RouteRecord | null>;
   /** Returns false, changing nothing, if a winner is already recorded. */
   setWinner(islandId: string, winner: RouteRecord): Promise<boolean>;
+  /** Stores the rules if the island has none yet, and returns the rules the island is pinned to. */
+  pinIslandRules(islandId: string, rules: IslandRules): Promise<IslandRules>;
   getPostIsland(postId: string): Promise<string | null>;
   setPostIsland(postId: string, islandId: string): Promise<void>;
 }

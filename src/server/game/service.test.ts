@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { CELL_COUNT, distance, type Cell } from '../../shared/engine/grid';
 import { IllegalMoveError } from '../../shared/engine/match';
 import { standings } from '../../shared/engine/standings';
+import { configFor } from '../../shared/engine/config';
 import { closesAt, dailyIsland, keyedWith } from './daily';
 import { MemoryStore } from './memoryStore';
 import { replay } from './replay';
 import { GameService, RunStateError } from './service';
 import { DAY1, DAY2, DAY4, during, greedy, playOut, reckless, session } from './serviceTesting';
+import type { RouteRecord } from './store';
 
 const SECRET = 'test-secret';
 const keyed = keyedWith(SECRET);
@@ -156,18 +158,18 @@ describe('finishing an official run', () => {
 describe('stats', () => {
   it('counts a streak of consecutive days played', async () => {
     await playOut(service, session('ann', during(DAY1)), DAY1);
-    expect(await store.getStats('t2_ann')).toMatchObject({ streak: 1, runs: 1, lastIslandId: DAY1 });
+    expect(await store.getStats('t2_ann')).toMatchObject({ streak: 1, runs: 1, lastPlayedOn: DAY1 });
     await playOut(service, session('ann', during(DAY2)), DAY2);
-    expect(await store.getStats('t2_ann')).toMatchObject({ streak: 2, runs: 2, lastIslandId: DAY2 });
+    expect(await store.getStats('t2_ann')).toMatchObject({ streak: 2, runs: 2, lastPlayedOn: DAY2 });
     await playOut(service, session('ann', during(DAY4)), DAY4);
-    expect(await store.getStats('t2_ann')).toMatchObject({ streak: 1, runs: 3, lastIslandId: DAY4 });
+    expect(await store.getStats('t2_ann')).toMatchObject({ streak: 1, runs: 3, lastPlayedOn: DAY4 });
   });
 
   it('leaves the streak alone when an older island is played on the same day', async () => {
     await playOut(service, session('ann', during(DAY1)), DAY1);
     await playOut(service, session('ann', during(DAY2)), DAY2);
     await playOut(service, session('ann', during(DAY2, 13)), '2026-11-30');
-    expect(await store.getStats('t2_ann')).toMatchObject({ streak: 2, runs: 3, lastIslandId: DAY2 });
+    expect(await store.getStats('t2_ann')).toMatchObject({ streak: 2, runs: 3, lastPlayedOn: DAY2 });
   });
 
   it('counts a win only for first place', async () => {
@@ -223,5 +225,96 @@ describe('practice', () => {
     const practice = await service.open(session('ann', during(DAY1, 2)), DAY1, true);
     expect(practice.seats.slice(1).some(seat => seat.name === 'ann')).toBe(false);
     expect(practice.seats.slice(1).every(seat => seat.house)).toBe(true);
+  });
+});
+
+describe('requests arriving at the same moment', () => {
+  it('builds one lobby when a run is opened twice at once', async () => {
+    const [first, second] = await Promise.all([
+      service.open(session('ann', during(DAY1, 1)), DAY1),
+      service.open(session('ann', during(DAY1, 2)), DAY1),
+    ]);
+    expect(second).toEqual(first);
+    expect(await service.open(session('ann', during(DAY1, 3)), DAY1)).toEqual(first);
+  });
+
+  it('accepts only one of two different moves for the same round', async () => {
+    await service.open(session('ann'), DAY1);
+    const results = await Promise.allSettled([
+      service.move(session('ann'), DAY1, 0, last),
+      service.move(session('ann'), DAY1, 0, last - 1),
+    ]);
+    const accepted = results.filter(result => result.status === 'fulfilled');
+    const refused = results.filter(result => result.status === 'rejected');
+    expect(accepted).toHaveLength(1);
+    expect(refused).toHaveLength(1);
+    expect((refused[0] as PromiseRejectedResult).reason).toBeInstanceOf(RunStateError);
+    const stored = (await store.getRun(DAY1, 't2_ann', false))!;
+    expect(stored.choices).toHaveLength(1);
+    const shown = (accepted[0] as PromiseFulfilledResult<Awaited<ReturnType<GameService['move']>>>).value;
+    expect(shown.board.you.position).toBe(stored.choices[0]);
+  });
+});
+
+describe('a finish that fails halfway', () => {
+  class FlakyStore extends MemoryStore {
+    failures = 1;
+    override async addRoute(islandId: string, route: RouteRecord): Promise<boolean> {
+      if (this.failures > 0) {
+        this.failures--;
+        throw new Error('storage hiccup');
+      }
+      return super.addRoute(islandId, route);
+    }
+  }
+
+  it('records the route, landing and stats the next time the run is opened', async () => {
+    const flaky = new FlakyStore();
+    const flakyService = new GameService(flaky, SECRET);
+    await expect(playOut(flakyService, session('ann', during(DAY1, 3)), DAY1)).rejects.toThrow('storage hiccup');
+    expect((await flaky.getRun(DAY1, 't2_ann', false))!.finished).toBe(true);
+    expect(await flaky.getRoute(DAY1, 't2_ann')).toBeNull();
+
+    const reopened = await flakyService.open(session('ann', during(DAY1, 9)), DAY1);
+    const route = (await flaky.getRoute(DAY1, 't2_ann'))!;
+    expect(route).toMatchObject({ place: reopened.outcome!.place, finishedAt: during(DAY1, 3), late: false });
+    expect(sum(await flaky.landings(DAY1))).toBe(1);
+    expect(await flaky.getStats('t2_ann')).toMatchObject({ runs: 1, streak: 1, lastPlayedOn: DAY1 });
+
+    await flakyService.open(session('ann', during(DAY1, 10)), DAY1);
+    expect((await flaky.getStats('t2_ann')).runs).toBe(1);
+  });
+});
+
+describe('rules pinned to an island', () => {
+  it('keeps playing an island by the rules it was first opened with', async () => {
+    await store.pinIslandRules(DAY1, { twist: 'three-hearts', config: configFor('three-hearts') });
+    const snapshot = await service.open(session('ann'), DAY1);
+    expect(snapshot.island.twist).toBe('three-hearts');
+    expect(snapshot.board.you.hearts).toBe(3);
+  });
+
+  it('pins the day\'s rules when an island is first opened', async () => {
+    await service.open(session('ann'), DAY1);
+    const pinned = await store.pinIslandRules(DAY1, { twist: 'fog', config: configFor('fog') });
+    expect(pinned).toEqual({ twist: 'none', config: configFor('none') });
+  });
+
+  it('serves a finished run\'s outcome as it was recorded', async () => {
+    const finished = await playOut(service, session('ann'), DAY1, greedy);
+    const run = (await store.getRun(DAY1, 't2_ann', false))!;
+    expect(run.outcome).toEqual(finished.outcome);
+    await store.saveRun({ ...run, outcome: { ...run.outcome!, place: 99 } }, run.choices.length);
+    expect((await service.open(session('ann'), DAY1)).outcome!.place).toBe(99);
+  });
+});
+
+describe('a visitor who is not logged in', () => {
+  it('cannot open, move or read results', async () => {
+    const nobody = { userId: '', username: '', now: during(DAY1) };
+    await expect(service.open(nobody, DAY1)).rejects.toThrow(RunStateError);
+    await expect(service.move(nobody, DAY1, 0, last)).rejects.toThrow(RunStateError);
+    await expect(service.results(nobody, DAY1)).rejects.toThrow(RunStateError);
+    expect(await store.getRun(DAY1, '', false)).toBeNull();
   });
 });

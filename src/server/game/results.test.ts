@@ -32,7 +32,7 @@ describe('results', () => {
     expect(results.yours).toBeNull();
     expect(results.landings).toBeNull();
     expect(results.winner).toBeNull();
-    expect(results.stats).toEqual({ streak: 0, lastIslandId: null, runs: 0, wins: 0 });
+    expect(results.stats).toEqual({ streak: 0, lastPlayedOn: null, runs: 0, wins: 0 });
   });
 
   it('shows a player their own route and where everyone landed once they have played', async () => {

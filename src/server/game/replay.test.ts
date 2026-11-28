@@ -14,7 +14,7 @@ const beside = last - 1;
 const far = Array.from({ length: CELL_COUNT }, (_, cell) => cell).find(cell => distance(cell, last) >= 3) as Cell;
 
 function run(seats: Seat[], choices: Cell[], overrides: Partial<RunRecord> = {}): RunRecord {
-  return { islandId: daily.id, userId: 't2_me', username: 'me', practice: false, seats, choices, finished: false, startedAt: 1000, finishedAt: null, ...overrides };
+  return { islandId: daily.id, userId: 't2_me', username: 'me', practice: false, seats, choices, finished: false, startedAt: 1000, finishedAt: null, outcome: null, ...overrides };
 }
 
 const route = (squares: Cell[]): Seat => ({ kind: 'route', username: 'ann', route: squares });

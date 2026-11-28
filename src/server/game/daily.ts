@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { configFor, type GameConfig, type TwistId } from '../../shared/engine/config';
 import { makeIsland, type Island } from '../../shared/engine/island';
+import type { IslandRules } from './store';
 
 /** A number that depends on a secret and a label. Every seed and random draw on the server comes from one. */
 export type Keyed = (label: string) => number;
@@ -57,11 +58,17 @@ export interface DailyIsland {
   island: Island;
 }
 
-export function dailyIsland(keyed: Keyed, islandId: string): DailyIsland {
-  const number = dayNumber(islandId);
-  const index = (((number - 1) % LAUNCH_TWISTS.length) + LAUNCH_TWISTS.length) % LAUNCH_TWISTS.length;
+/** The rules today's code gives an island: its place in the twist rotation and that twist's numbers. */
+export function dailyRules(islandId: string): IslandRules {
+  const index = (((dayNumber(islandId) - 1) % LAUNCH_TWISTS.length) + LAUNCH_TWISTS.length) % LAUNCH_TWISTS.length;
   const twist = LAUNCH_TWISTS[index] as TwistId;
-  const config = configFor(twist);
+  return { twist, config: configFor(twist) };
+}
+
+/** Builds an island. Pass the rules it was pinned to, so later tuning never changes an island already played. */
+export function dailyIsland(keyed: Keyed, islandId: string, rules: IslandRules = dailyRules(islandId)): DailyIsland {
+  const number = dayNumber(islandId);
+  const { twist, config } = rules;
   const first = FIRST_WORDS[keyed(`name-a:${islandId}`) % FIRST_WORDS.length] as string;
   const second = SECOND_WORDS[keyed(`name-b:${islandId}`) % SECOND_WORDS.length] as string;
   return {

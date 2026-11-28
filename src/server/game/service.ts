@@ -3,10 +3,12 @@ import type { Cell } from '../../shared/engine/grid';
 import type { MatchState } from '../../shared/engine/match';
 import { standings } from '../../shared/engine/standings';
 import { boardView, roundView, type BoardView, type RoundView } from '../../shared/view';
-import { closesAt, dailyIsland, islandIdAt, keyedWith, opensAt, previousIslandId, type DailyIsland, type Keyed } from './daily';
+import { closesAt, dailyIsland, dailyRules, islandIdAt, keyedWith, opensAt, previousIslandId, type DailyIsland, type Keyed } from './daily';
 import { buildSeats } from './lobby';
 import { replay, runKey, type Replay } from './replay';
-import type { GameStore, PlayerStats, RouteRecord, RunRecord, Seat } from './store';
+import type { GameStore, PlayerStats, RouteRecord, RunOutcome, RunRecord, Seat } from './store';
+
+export type { RunOutcome } from './store';
 
 /** Who is asking, and when. The service never reads the clock itself. */
 export interface Session {
@@ -18,16 +20,6 @@ export interface Session {
 export interface SeatName {
   name: string;
   house: boolean;
-}
-
-export interface RunOutcome {
-  place: number;
-  shared: boolean;
-  players: number;
-  gear: number;
-  hearts: number;
-  /** Seats that finished first. */
-  winners: number[];
 }
 
 export interface IslandSummary {
@@ -110,16 +102,16 @@ function snapshotOf(run: RunRecord, daily: DailyIsland, played: Replay): RunSnap
     seats: run.seats.map(seat => seatName(seat, run)),
     board: boardView(final, 0),
     rounds: played.results.map(result => roundView(result, 0)),
-    outcome: final.round >= ROUNDS ? outcomeOf(final) : null,
+    outcome: run.outcome ?? (final.round >= ROUNDS ? outcomeOf(final) : null),
   };
 }
 
 /** A streak counts consecutive days on which the player finished an official run, whichever island it was. */
 function statsAfter(stats: PlayerStats, playedOn: string, won: boolean): PlayerStats {
   let streak = 1;
-  if (stats.lastIslandId === playedOn) streak = stats.streak;
-  else if (stats.lastIslandId === previousIslandId(playedOn)) streak = stats.streak + 1;
-  return { streak, lastIslandId: playedOn, runs: stats.runs + 1, wins: stats.wins + (won ? 1 : 0) };
+  if (stats.lastPlayedOn === playedOn) streak = stats.streak;
+  else if (stats.lastPlayedOn === previousIslandId(playedOn)) streak = stats.streak + 1;
+  return { streak, lastPlayedOn: playedOn, runs: stats.runs + 1, wins: stats.wins + (won ? 1 : 0) };
 }
 
 export class GameService {
@@ -134,21 +126,29 @@ export class GameService {
 
   /** Returns the player's run on an island, creating it (and fixing its lobby) the first time. */
   async open(session: Session, islandId: string, practice = false): Promise<RunSnapshot> {
-    const daily = this.islandFor(session, islandId);
+    const daily = await this.islandFor(session, islandId);
     if (practice) {
       const official = await this.store.getRun(islandId, session.userId, false);
       if (!official?.finished) throw new RunStateError('Finish your official run before practising.');
     }
     let run = await this.store.getRun(islandId, session.userId, practice);
     if (!run || (practice && run.finished)) {
-      run = await this.createRun(session, daily, practice);
+      const built = await this.buildRun(session, daily, practice);
+      // If another request created the run first, play that one: a run has exactly one lobby.
+      run = (await this.store.createRun(built)) ? built : await this.store.getRun(islandId, session.userId, practice);
+      if (!run) throw new RunStateError('The run could not be started. Try again.');
     }
-    return snapshotOf(run, daily, replay(run, daily, this.keyed));
+    const played = replay(run, daily, this.keyed);
+    // A finish that failed halfway leaves a finished run with no route. Put it right here.
+    if (run.finished && !run.practice && !(await this.store.getRoute(islandId, session.userId))) {
+      await this.record(run, played.states.at(-1) as MatchState);
+    }
+    return snapshotOf(run, daily, played);
   }
 
   /** Plays the player's next round. `round` must be the round the run is waiting on. */
   async move(session: Session, islandId: string, round: number, cell: Cell, practice = false): Promise<RunSnapshot> {
-    const daily = this.islandFor(session, islandId);
+    const daily = await this.islandFor(session, islandId);
     const run = await this.store.getRun(islandId, session.userId, practice);
     if (!run) throw new RunStateError('Open the run before moving.');
     if (run.finished) throw new RunStateError('This run is finished.');
@@ -160,15 +160,17 @@ export class GameService {
     if (final.round >= ROUNDS) {
       next.finished = true;
       next.finishedAt = session.now;
+      next.outcome = outcomeOf(final);
     }
-    await this.store.saveRun(next);
-    if (next.finished && !practice) await this.record(session, next, final);
+    // Refused if another request already played this round.
+    if (!(await this.store.saveRun(next, run.choices.length))) throw new RunStateError('This round has already been played.');
+    if (next.finished && !practice) await this.record(next, final);
     return snapshotOf(next, daily, played);
   }
 
   /** The leaderboard and the player's own standing on an island. */
   async results(session: Session, islandId: string): Promise<IslandResults> {
-    const daily = this.islandFor(session, islandId);
+    const daily = await this.islandFor(session, islandId);
     const yours = await this.store.getRoute(islandId, session.userId);
     const winner = await this.store.getWinner(islandId);
     return {
@@ -196,13 +198,19 @@ export class GameService {
     return winner;
   }
 
-  /** The island for an id. Throws if the id is not a date or the island's day has not started. */
-  private islandFor(session: Session, islandId: string): DailyIsland {
+  /**
+   * The island for an id, under the rules it was first opened with. Throws if the visitor is not
+   * logged in, the id is not a date, or the island's day has not started.
+   */
+  private async islandFor(session: Session, islandId: string): Promise<DailyIsland> {
+    if (!session.userId) throw new RunStateError('Log in to play.');
     if (session.now < opensAt(islandId)) throw new RunStateError('This island has not opened yet.');
-    return dailyIsland(this.keyed, islandId);
+    const rules = await this.store.pinIslandRules(islandId, dailyRules(islandId));
+    return dailyIsland(this.keyed, islandId, rules);
   }
 
-  private async createRun(session: Session, daily: DailyIsland, practice: boolean): Promise<RunRecord> {
+  /** Builds a new run with its lobby chosen. Does not store it. */
+  private async buildRun(session: Session, daily: DailyIsland, practice: boolean): Promise<RunRecord> {
     const run: RunRecord = {
       islandId: daily.id,
       userId: session.userId,
@@ -213,17 +221,21 @@ export class GameService {
       finished: false,
       startedAt: session.now,
       finishedAt: null,
+      outcome: null,
     };
     const key = runKey(run);
     const routes = await this.store.recentRoutes(daily.id, ROUTE_POOL);
     run.seats = buildSeats(routes, daily.config.players, session.userId, label => this.keyed(`lobby:${key}:${label}`));
-    await this.store.saveRun(run);
     return run;
   }
 
-  /** Stores a finished official run as a route, a landing and a stats update. */
-  private async record(session: Session, run: RunRecord, final: MatchState): Promise<void> {
-    const outcome = outcomeOf(final);
+  /**
+   * Stores a finished official run as a route (with its landing) and a stats update. Uses the run's
+   * own finish time, so recording it late, after a failure, gives the same result.
+   */
+  private async record(run: RunRecord, final: MatchState): Promise<void> {
+    const outcome = run.outcome ?? outcomeOf(final);
+    const finishedAt = run.finishedAt as number;
     const route: RouteRecord = {
       userId: run.userId,
       username: run.username,
@@ -232,12 +244,11 @@ export class GameService {
       shared: outcome.shared,
       gear: outcome.gear,
       hearts: outcome.hearts,
-      finishedAt: session.now,
-      late: session.now >= closesAt(run.islandId),
+      finishedAt,
+      late: finishedAt >= closesAt(run.islandId),
     };
     if (!(await this.store.addRoute(run.islandId, route))) return;
-    await this.store.addLanding(run.islandId, run.choices[0] as Cell);
     const stats = await this.store.getStats(run.userId);
-    await this.store.saveStats(run.userId, statsAfter(stats, islandIdAt(session.now), outcome.place === 1));
+    await this.store.saveStats(run.userId, statsAfter(stats, islandIdAt(finishedAt), outcome.place === 1));
   }
 }
