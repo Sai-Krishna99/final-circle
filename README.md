@@ -10,20 +10,22 @@ The game itself will be a Devvit Web app (TypeScript client and server running i
 
 ## Concept under test
 
-A daily plan-and-reveal battle royale:
+A daily battle royale you finish in under a minute:
 
 - Each day brings a new small island.
-- Every player secretly picks a landing square and a few moves.
-- All plans resolve together, and each player watches a replay of how theirs played out against everyone else's.
+- You land, make three moves and walk to the last square, one tap at a time, and see the result of every tap.
+- Your opponents are the recorded routes of everyone who played that island before you.
 
 The skill is guessing where the crowd will go.
+
+The draft design is in [docs/superpowers/specs/2026-11-28-final-circle-design.md](docs/superpowers/specs/2026-11-28-final-circle-design.md).
 
 ## Spike
 
 | File | What it is |
 |---|---|
-| `spike/br_sim.py` | Bot simulator for the first ruleset. Standard library only. |
-| `spike/final-circle-playtest.html` | Playable single-page prototype of the simpler ruleset, against bots. |
+| `spike/br_sim.py` | Bot simulator for the first, plan-everything-up-front ruleset. Standard library only. |
+| `spike/final-circle-playtest.html` | Playable single-page prototype of the current one-move-at-a-time ruleset, against bots. |
 
 Run the simulator:
 

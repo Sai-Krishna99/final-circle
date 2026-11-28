@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
-/* THROWAWAY playtest 2. Layout: one phone-width column — title, status strip, square contour map, then the plan, the round card or the result. */
+/* THROWAWAY playtest 3. Layout: one phone-width column — title, status strip, square contour map, then the plan, the round card or the result. */
 :root {
   --paper: #E4EAEE; --land: #F5F8F9; --ink: #13283A; --muted: #566B7A; --line: #B7C5CE;
   --storm: #6A3D8C; --loot: #A86A00; --you: #D3411F; --on-you: #FFFFFF; --ok: #1C7557;
@@ -57,8 +57,9 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cell.h2 { background: color-mix(in srgb, var(--you) 36%, var(--land)); }
 .cell.h3 { background: color-mix(in srgb, var(--you) 56%, var(--land)); }
 .cell.h4 { background: color-mix(in srgb, var(--you) 78%, var(--land)); }
-.cell.legal { box-shadow: inset 0 0 0 2px var(--you); }
+.cell.legal { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--you) 60%, transparent); }
 .cell.you { box-shadow: inset 0 0 0 3px var(--you); }
+.cell.sel { box-shadow: inset 0 0 0 3px var(--you); background: color-mix(in srgb, var(--you) 30%, var(--land)); }
 .cell.centre::after { content: ""; position: absolute; inset: 12%; border: 1.5px dashed var(--ink); border-radius: 50%; opacity: 0.5; pointer-events: none; }
 .loot { position: absolute; top: 2px; left: 4px; font: 600 12px var(--mono); color: var(--loot); }
 .loot.hot { font-size: 15px; font-weight: 700; }
@@ -128,38 +129,53 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .shrink { width: 40px; height: 40px; border-radius: 3px; background: color-mix(in srgb, var(--storm) 38%, var(--land)); display: grid; place-items: center; flex: none; }
 .shrink span { display: grid; place-items: center; width: 68%; height: 68%; border-radius: 2px; background: color-mix(in srgb, var(--storm) 17%, var(--land)); }
 .shrink span span { width: 50%; height: 50%; background: var(--land); border: 1.5px dashed var(--ink); border-radius: 50%; }
+
+.crate { position: absolute; top: 2px; right: 2px; padding: 0 3px; border: 1.5px solid var(--loot); border-radius: 2px; background: color-mix(in srgb, var(--loot) 18%, var(--land)); font: 700 13px var(--mono); color: var(--loot); }
+.crate.later { border-style: dashed; background: transparent; font-weight: 500; opacity: 0.8; }
+.tag { position: absolute; right: 3px; bottom: 1px; font: 600 11px var(--mono); color: var(--muted); }
+.cell.hascrate { outline: 1.5px dashed var(--loot); outline-offset: -4px; }
+.tag.danger { color: var(--storm); font-weight: 700; }
+.tag.even { color: var(--ink); }
+.youlabel { position: absolute; left: 3px; bottom: 1px; font: 700 9px var(--mono); color: var(--you); letter-spacing: 0.04em; }
+.legend { margin: 0; font: 500 11px var(--mono); color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.legend b { font-weight: 600; color: var(--ink); }
+.legend .amber { color: var(--loot); }
+.legend .purple { color: var(--storm); }
+.card.fresh { animation: arrive 0.35s ease-out; }
+@keyframes arrive { from { transform: translateY(6px); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .card.fresh { animation: none; } }
 </style>
 
 <main class="app">
   <header class="top">
     <div>
       <h1>Final Circle</h1>
-      <p class="sub">Playtest 2 · 35 bots · map <span id="mapId"></span></p>
+      <p class="sub">Playtest 3 · 23 bots · island <span id="mapId"></span></p>
     </div>
     <div class="row">
       <button class="btn small" id="help" type="button">How it works</button>
-      <button class="btn small" id="newMap" type="button">New map</button>
+      <button class="btn small" id="newMap" type="button">New island</button>
     </div>
   </header>
 
   <section class="intro" id="intro" hidden>
-    <p class="lede">Plan your route in secret. Then watch 36 plans collide.</p>
+    <p class="lede">24 players, one shrinking island, four taps. Most gear at the end wins.</p>
     <ul class="rules">
       <li>
-        <div class="demo"><span class="tile"><i class="step">L</i></span><span class="tile"><i class="step">1</i></span><span class="tile"><i class="step">2</i></span><span class="tile"><i class="step">3</i></span></div>
-        <p><b>Plan</b>Pick a landing square and three moves. 35 others do the same, and nobody sees anyone else's plan.</p>
-      </li>
-      <li>
-        <div class="demo"><span class="tile wide"><span class="loot">3</span><i class="count">1</i></span><span class="plus">+3 gear</span></div>
-        <p><b>Loot</b>Alone on a square, you take its gear. That is the amber number.</p>
+        <div class="demo"><span class="tile wide"><span class="loot">2</span><i class="count">1</i></span><span class="plus">+2 gear</span></div>
+        <p><b>Loot</b>Tap a square to land, then move one square at a time. Alone on a square, you take the gear on it.</p>
       </li>
       <li>
         <div class="demo"><span class="tile wide"><i class="count">2</i></span><span>5 vs 2</span><span class="minus">♡</span></div>
-        <p><b>Clash</b>Share a square and the most gear takes it. Anyone with less loses a heart, and you have two. A tie for most leaves the gear where it is.</p>
+        <p><b>Clash</b>Share a square and the most gear takes it. Anyone with less loses a heart, and you have two. Tied at the top, you split it.</p>
+      </li>
+      <li>
+        <div class="demo"><span class="tile wide"><span class="crate">+4</span></span><span>crate</span></div>
+        <p><b>Crates</b>A supply crate lands on every move, and you can see where. Everyone else can too.</p>
       </li>
       <li>
         <div class="demo"><span class="shrink"><span><span></span></span></span></div>
-        <p><b>Finish</b>The island shrinks every round. Everyone still standing meets on the last square, and the most gear wins.</p>
+        <p><b>Finish</b>The island shrinks every move. Everyone still standing meets on the last square, and the most gear wins.</p>
       </li>
     </ul>
     <div class="row"><button class="btn primary" id="start" type="button">Pick my landing</button></div>
@@ -168,14 +184,15 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   <div class="game" id="game">
     <div class="status" id="status"></div>
     <div class="board" id="board"></div>
+    <p class="legend" id="legend"></p>
     <p class="hint" id="hint" aria-live="polite"></p>
     <section class="panel" id="panel"></section>
   </div>
 </main>
 
 <script id="engine">
-const N = 7, ROUNDS = 5, ZONE = [99, 3, 2, 1, 0], LOBBY = 36, LIVES = 2, HOT = 3, TEMP = 1;
-const KINDS = ['random', 'greedy', 'balanced', 'avoider', 'camper', 'hunter'], MIX = [15, 25, 20, 10, 10, 20];
+const N = 7, ROUNDS = 5, ZONE = [99, 3, 2, 1, 0], LOBBY = 24, LIVES = 2;
+const RULES = { hot: 0, crates: [3, 4, 5], lootWeights: [0.3, 0.75], split: true };
 
 function makeRng(seed) {
   let a = seed >>> 0;
@@ -197,18 +214,30 @@ function shuffled(rng, n) {
   return out;
 }
 
+/* crates[t] = { cell, gear } lands at the start of round t (t = 1..3), on the outer ring of that round's zone and at least 3 squares from the previous crate where the map allows. */
 function makeMap(seed) {
   const rng = makeRng(seed);
   const inner = (N - 3) / 2;
   const centre = inner + Math.floor(rng() * 3) + N * (inner + Math.floor(rng() * 3));
-  const loot = Array.from({ length: N * N }, () => { const r = rng(); return r < 0.5 ? 0 : r < 0.85 ? 1 : 2; });
+  const loot = Array.from({ length: N * N }, () => { const r = rng(); return r < RULES.lootWeights[0] ? 0 : r < RULES.lootWeights[1] ? 1 : 2; });
   let hot = 0;
-  while (hot < HOT) {
+  while (hot < RULES.hot) {
     const c = Math.floor(rng() * N * N);
     if (loot[c] < 4 && c !== centre) { loot[c] = rng() < 0.5 ? 4 : 5; hot++; }
   }
   loot[centre] = 0;
-  return { seed, centre, loot };
+  const crates = [null];
+  RULES.crates.forEach((gear, k) => {
+    const t = k + 1, previous = crates[t - 1];
+    let options = [];
+    for (let c = 0; c < N * N; c++) if (dist(c, centre) === ZONE[t]) options.push(c);
+    if (previous) {
+      const far = Math.max(...options.map(c => dist(c, previous.cell)));
+      options = options.filter(c => dist(c, previous.cell) >= Math.min(far, 3));
+    }
+    crates.push({ cell: pick(rng, options), gear });
+  });
+  return { seed, centre, loot, crates };
 }
 
 function nextCells(map, cell, t) {
@@ -222,130 +251,122 @@ function nextCells(map, cell, t) {
   return out;
 }
 
-function randomPath(map, rng) {
-  const path = [Math.floor(rng() * N * N)];
-  for (let t = 1; t < ROUNDS; t++) path.push(pick(rng, nextCells(map, path[t - 1], t)));
-  return path;
+function newMatch(map, n, seq) {
+  return { map, n, seq, t: 0, pos: new Array(n).fill(-1), gear: new Array(n).fill(0), hp: new Array(n).fill(LIVES), alive: new Array(n).fill(true),
+    died: new Array(n).fill(ROUNDS), loot: [...map.loot], frames: [], hits: Array.from({ length: n }, () => []) };
 }
 
-function bestLootPaths(map) {
-  const best = Array.from({ length: ROUNDS }, () => new Array(N * N).fill(0));
-  const step = Array.from({ length: ROUNDS }, () => new Array(N * N).fill(0));
-  for (let t = ROUNDS - 2; t >= 0; t--) for (let c = 0; c < N * N; c++) {
-    let top = -1e9, to = c;
-    for (const n of nextCells(map, c, t + 1)) {
-      const v = (n !== c ? map.loot[n] : 0) + best[t + 1][n];
-      if (v > top) { top = v; to = n; }
+function legalMoves(match, i) {
+  if (match.t === 0) return [...Array(N * N).keys()];
+  return nextCells(match.map, match.pos[i], match.t);
+}
+
+/* What a square is worth this round: gear already on it plus a crate landing on it now. */
+function prizeAt(match, cell) {
+  const crate = match.map.crates[match.t];
+  return match.loot[cell] + (crate && crate.cell === cell ? crate.gear : 0);
+}
+
+/* choices[i] = the square player i stands on this round. Everyone still alive must choose a legal square. */
+function resolveRound(match, choices) {
+  const t = match.t, crate = match.map.crates[t];
+  if (crate) match.loot[crate.cell] += crate.gear;
+  const present = new Map(), before = [...match.gear];
+  for (let i = 0; i < match.n; i++) {
+    if (!match.alive[i]) continue;
+    match.pos[i] = choices[i];
+    if (!present.has(choices[i])) present.set(choices[i], []);
+    present.get(choices[i]).push(i);
+  }
+  const fights = [], gain = new Map();
+  for (const [cell, ids] of present) {
+    let winner = ids[0], tops = ids;
+    const prize = match.loot[cell];
+    if (ids.length > 1) {
+      const power = ids.map(i => before[i]);
+      const top = Math.max(...power);
+      tops = ids.filter((_, k) => power[k] === top);
+      winner = tops.length === 1 ? tops[0] : null;
+      ids.forEach((i, k) => {
+        if (power[k] === top) return;
+        match.hp[i]--;
+        match.hits[i].push({ t, cell, by: winner, mine: power[k], top, n: ids.length });
+        if (match.hp[i] <= 0) { match.alive[i] = false; match.died[i] = t; }
+      });
+      fights.push({ cell, ids: [...ids], power, winner, top, prize });
     }
-    best[t][c] = top; step[t][c] = to;
-  }
-  const paths = [];
-  for (let drop = 0; drop < N * N; drop++) {
-    const path = [drop];
-    for (let t = 0; t < ROUNDS - 1; t++) path.push(step[t][path[t]]);
-    paths.push(path);
-  }
-  return paths;
-}
-
-function scorePath(map, path, kind) {
-  const distinct = [...new Set(path)];
-  if (kind === 'greedy') return distinct.reduce((s, c) => s + map.loot[c], 0);
-  if (kind === 'balanced') return distinct.reduce((s, c) => s + (map.loot[c] <= 2 ? map.loot[c] : -2), 0);
-  if (kind === 'avoider') return path.reduce((s, c) => s - 2 * map.loot[c] + dist(c, map.centre), 0);
-  if (kind === 'camper') return path.reduce((s, c) => s - 2 * dist(c, map.centre), 0);
-  if (kind === 'hunter') return distinct.reduce((s, c) => s + (c === path[0] ? (map.loot[c] <= 2 ? map.loot[c] : -3) : map.loot[c]), 0);
-  return 0;
-}
-
-function buildPools(map, rng, size = 300) {
-  const seen = new Map();
-  for (let i = 0; i < 3000; i++) { const p = randomPath(map, rng); seen.set(p.join(','), p); }
-  for (const p of bestLootPaths(map)) seen.set(p.join(','), p);
-  seen.set('camp', new Array(ROUNDS).fill(map.centre));
-  const paths = [...seen.values()];
-  const pools = {};
-  for (const kind of KINDS) {
-    const scores = paths.map(p => scorePath(map, p, kind));
-    const top = Math.max(...scores);
-    const cumulative = [];
-    let total = 0;
-    for (const s of scores) { total += Math.exp((s - top) / TEMP); cumulative.push(total); }
-    pools[kind] = [];
-    for (let i = 0; i < size; i++) {
-      const r = rng() * total;
-      let lo = 0, hi = cumulative.length - 1;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (cumulative[mid] < r) lo = mid + 1; else hi = mid; }
-      pools[kind].push({ path: paths[lo], kind });
+    if (winner !== null && prize > 0) { gain.set(winner, prize); match.gear[winner] += prize; match.loot[cell] = 0; }
+    else if (winner === null && RULES.split) {
+      const share = Math.ceil(prize / tops.length);
+      if (share > 0) { for (const i of tops) { gain.set(i, share); match.gear[i] += share; } match.loot[cell] = 0; }
     }
   }
-  return pools;
+  const frame = { t, present, fights, gain, loot: [...match.loot], hp: [...match.hp], gear: [...match.gear], before, pos: [...match.pos], alive: match.alive.filter(Boolean).length };
+  match.frames.push(frame);
+  match.t++;
+  return frame;
 }
 
-function sampleLobby(pools, rng, n) {
-  const lobby = [];
-  for (let i = 0; i < n; i++) {
-    let r = rng() * 100, k = 0;
-    while (r > MIX[k] && k < MIX.length - 1) { r -= MIX[k]; k++; }
-    lobby.push(pick(rng, pools[KINDS[k]]));
-  }
-  return lobby;
-}
-
-/* seq[i] is the order plans were locked in; the earlier plan wins a dead-even tie in the standings. */
-function runMatch(map, plans, seq) {
-  const n = plans.length;
-  const gear = new Array(n).fill(0), hp = new Array(n).fill(LIVES), alive = new Array(n).fill(true);
-  const died = new Array(n).fill(ROUNDS), won = new Array(n).fill(0), hits = Array.from({ length: n }, () => []);
-  const loot = [...map.loot];
-  const frames = [];
-  for (let t = 0; t < ROUNDS; t++) {
-    const present = new Map();
-    for (let i = 0; i < n; i++) {
-      if (!alive[i]) continue;
-      const cell = plans[i].path[t];
-      if (!present.has(cell)) present.set(cell, []);
-      present.get(cell).push(i);
-    }
-    const fights = [], gain = new Map(), before = [...gear];
-    for (const [cell, ids] of present) {
-      let winner = ids[0];
-      if (ids.length > 1) {
-        const power = ids.map(i => before[i]);
-        const top = Math.max(...power);
-        const tops = ids.filter((_, k) => power[k] === top);
-        winner = tops.length === 1 ? tops[0] : null;
-        ids.forEach((i, k) => {
-          if (power[k] === top) return;
-          hp[i]--;
-          hits[i].push({ t, cell, by: winner, mine: power[k], top, n: ids.length });
-          if (hp[i] <= 0) { alive[i] = false; died[i] = t; }
-        });
-        if (winner !== null) won[winner]++;
-        fights.push({ cell, ids: [...ids], power, winner, top });
-      }
-      if (winner !== null && loot[cell] > 0) { gain.set(winner, loot[cell]); gear[winner] += loot[cell]; loot[cell] = 0; }
-    }
-    frames.push({ present, fights, gain, loot: [...loot], hp: [...hp], gear: [...gear], alive: alive.filter(Boolean).length });
-  }
-  const key = i => [died[i], gear[i], hp[i], -seq[i]];
-  const order = [...plans.keys()].sort((a, b) => {
+function standings(match) {
+  const key = i => [match.died[i], match.gear[i], match.hp[i], -match.seq[i]];
+  const order = [...Array(match.n).keys()].sort((a, b) => {
     const ka = key(a), kb = key(b);
     for (let j = 0; j < ka.length; j++) if (ka[j] !== kb[j]) return kb[j] - ka[j];
     return 0;
   });
-  const rank = new Array(n);
+  const rank = new Array(match.n);
   order.forEach((i, position) => { rank[i] = position + 1; });
-  return { frames, order, rank, died, alive, hp, gear, won, hits };
+  return { order, rank };
+}
+
+/* Bots. A persona is { greed, caution, temp, wander }; wander = picks a random legal square after landing. */
+function makePersona(rng) {
+  const r = rng();
+  if (r < 0.2) return { kind: 'bold', greed: 1.6, caution: 0.5, temp: 0.5 };
+  if (r < 0.45) return { kind: 'careful', greed: 0.8, caution: 2.2, temp: 0.4 };
+  if (r < 0.85) return { kind: 'steady', greed: 1.1, caution: 1.2, temp: 0.6 };
+  return { kind: 'loose', greed: 0.6, caution: 0.6, temp: 2.5 };
+}
+
+function softmaxPick(rng, options, scores, temp) {
+  const top = Math.max(...scores);
+  const weights = scores.map(s => Math.exp((s - top) / temp));
+  let r = rng() * weights.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < options.length; k++) { r -= weights[k]; if (r <= 0) return options[k]; }
+  return options[options.length - 1];
+}
+
+function botChoice(match, i, persona, rng) {
+  const map = match.map, t = match.t, options = legalMoves(match, i);
+  if (options.length === 1) return options[0];
+  if (persona.wander && t > 0) return pick(rng, options);
+  const next = map.crates[1];
+  const scores = options.map(c => {
+    if (t === 0) {
+      const nearCrate = next && dist(c, next.cell) === 1 ? 0.8 : 0;
+      const edge = dist(c, map.centre) > ZONE[1] ? -5 : 0;
+      return persona.greed * map.loot[c] * (map.loot[c] >= 3 ? 0.55 : 1) + nearCrate + edge - 0.08 * dist(c, map.centre);
+    }
+    let stronger = 0, equal = 0;
+    for (let j = 0; j < match.n; j++) {
+      if (j === i || !match.alive[j] || dist(match.pos[j], c) > 1) continue;
+      if (match.gear[j] > match.gear[i]) stronger++; else if (match.gear[j] === match.gear[i]) equal++;
+    }
+    const prize = prizeAt(match, c);
+    const chance = stronger ? 0.12 / stronger : equal ? (RULES.split ? 1 / (1 + 0.7 * equal) : 0.6 / (1 + equal) + 0.25) : 1;
+    const risk = Math.min(1, 0.4 * stronger) * (0.6 + 0.25 * prize) * (match.hp[i] === 1 ? 2.2 : 1);
+    return persona.greed * prize * chance - persona.caution * risk - 0.1 * dist(c, map.centre);
+  });
+  return softmaxPick(rng, options, scores, persona.temp);
 }
 </script>
 
 <script>
 const ADJ = ['quiet', 'salt', 'amber', 'rusty', 'north', 'late', 'pale', 'brisk', 'low', 'odd', 'grim', 'swift', 'damp', 'tall', 'wry', 'bold', 'faint', 'stern', 'lucky', 'lone'];
 const NOUN = ['fox', 'heron', 'otter', 'marsh', 'gull', 'badger', 'ridge', 'moth', 'pike', 'wren', 'tern', 'vole', 'lynx', 'crow', 'hare', 'finch', 'newt', 'stoat', 'drake', 'kite'];
-const PICKS = ROUNDS - 1, LAST = ROUNDS - 1, PACE = 3000;
+const LAST = ROUNDS - 1;
 const el = id => document.getElementById(id);
-const state = { seed: 0, map: null, pools: null, path: [], phase: 'plan', match: null, plans: null, names: [], t: 0, timer: null, overlay: 'you', history: [], lastDrops: null, intro: false };
+const state = { seed: 0, map: null, match: null, result: null, personas: [], names: [], rng: null, sel: null, phase: 'play', overlay: 'you', history: [], intro: false, fresh: false };
 
 function ordinal(n) {
   const tail = n % 100;
@@ -357,50 +378,57 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const roundName = t => t === 0 ? 'Landing' : t === LAST ? 'Last square' : 'Move ' + t;
 const stepLabel = t => t === 0 ? 'L' : t === LAST ? 'E' : String(t);
 
-function introSeen() { try { return localStorage.getItem('fc2_intro') === '1'; } catch (error) { return false; } }
-function markIntroSeen() { try { localStorage.setItem('fc2_intro', '1'); } catch (error) { /* storage unavailable */ } }
+function introSeen() { try { return localStorage.getItem('fc3_intro') === '1'; } catch (error) { return false; } }
+function markIntroSeen() { try { localStorage.setItem('fc3_intro', '1'); } catch (error) { /* storage unavailable */ } }
 
-function newMap() {
-  stopTimer();
+function newIsland() {
   state.seed = 100 + Math.floor(Math.random() * 900);
   state.map = makeMap(state.seed);
-  state.pools = buildPools(state.map, makeRng(state.seed * 7 + 1));
   state.history = [];
-  state.lastDrops = null;
   el('mapId').textContent = '#' + state.seed;
-  startPlan();
+  startRun();
 }
 
-function startPlan() {
-  stopTimer();
-  state.phase = 'plan';
-  state.path = [];
-  render();
-}
-
-function stopTimer() {
-  if (state.timer) { clearTimeout(state.timer); state.timer = null; }
-}
-
-function dropIn() {
+function startRun() {
   const rng = makeRng(Math.floor(Math.random() * 1e9));
-  const bots = sampleLobby(state.pools, rng, LOBBY - 1);
-  state.plans = [{ path: [...state.path, state.map.centre], kind: 'you' }, ...bots];
-  state.names = ['You', ...bots.map(() => pick(rng, ADJ) + pick(rng, NOUN) + Math.floor(rng() * 90 + 10))];
-  state.match = runMatch(state.map, state.plans, shuffled(rng, LOBBY));
-  state.lastDrops = new Map();
-  for (const p of state.plans.slice(1)) state.lastDrops.set(p.path[0], (state.lastDrops.get(p.path[0]) || 0) + 1);
-  state.history.push(state.match.rank[0]);
-  state.phase = 'replay';
-  state.t = 0;
+  state.rng = rng;
+  state.personas = [null, ...Array.from({ length: LOBBY - 1 }, () => makePersona(rng))];
+  state.names = ['You', ...state.personas.slice(1).map(() => pick(rng, ADJ) + pick(rng, NOUN) + Math.floor(rng() * 90 + 10))];
+  state.match = newMatch(state.map, LOBBY, shuffled(rng, LOBBY));
+  state.result = null;
+  state.sel = null;
+  state.phase = 'play';
   state.overlay = 'you';
+  state.fresh = false;
   render();
 }
 
-function advance() {
-  stopTimer();
-  if (state.t >= LAST) state.phase = 'result';
-  else state.t++;
+function botChoices() {
+  const m = state.match;
+  return state.personas.map((persona, i) => i === 0 || !m.alive[i] ? -1 : botChoice(m, i, persona, state.rng));
+}
+
+function finish() {
+  state.result = standings(state.match);
+  state.history.push(state.result.rank[0]);
+  state.phase = 'result';
+}
+
+/* The player's tap is resolved against every bot's choice for the same round. */
+function commit() {
+  const m = state.match, choices = botChoices();
+  choices[0] = state.sel;
+  resolveRound(m, choices);
+  state.sel = m.t === LAST && m.alive[0] ? m.map.centre : null;
+  state.fresh = true;
+  if (m.t === ROUNDS) finish();
+  render();
+}
+
+function playOut() {
+  const m = state.match;
+  while (m.t < ROUNDS) resolveRound(m, botChoices());
+  finish();
   render();
 }
 
@@ -408,11 +436,8 @@ function advance() {
 function mySquare(t) {
   const m = state.match;
   if (m.died[0] < t) return null;
-  const f = m.frames[t], cell = state.plans[0].path[t];
-  return {
-    cell, ids: f.present.get(cell), fight: f.fights.find(x => x.ids.includes(0)) || null, gain: f.gain.get(0) || 0,
-    lootBefore: t === 0 ? state.map.loot[cell] : m.frames[t - 1].loot[cell], hp: f.hp[0], out: m.died[0] === t,
-  };
+  const f = m.frames[t], cell = f.pos[0], fight = f.fights.find(x => x.ids.includes(0)) || null, gain = f.gain.get(0) || 0;
+  return { cell, fight, gain, prize: fight ? fight.prize : gain, hp: f.hp[0], out: m.died[0] === t };
 }
 
 function describe(t) {
@@ -423,13 +448,15 @@ function describe(t) {
   const k = s.fight.ids.indexOf(0), mine = s.fight.power[k], top = s.fight.top;
   if (s.fight.winner === 0) {
     const second = Math.max(...s.fight.power.filter((_, j) => j !== k));
-    const prize = t === LAST ? ' You win the match.' : s.gain ? ` You take the ${s.gain} gear.` : ' Nothing left to take here.';
+    const prize = t === LAST ? ' You win the match.' : s.gain ? ` You take the ${s.gain} gear.` : ' Nothing to take here.';
     return { tone: 'good', text: `${at}: you had the most gear (${mine} vs ${second}).${prize}` };
   }
   const tiedTop = s.fight.power.filter(p => p === top).length;
   if (mine === top) {
-    const after = t === LAST ? 'The standings split you on hearts, then on who locked in first.' : s.lootBefore ? `Nobody takes the ${s.lootBefore} gear.` : 'Nobody is hurt.';
-    return { text: `${at}: tied on ${mine} gear with ${plural(tiedTop - 1, 'other')}. ${after}` };
+    const after = t === LAST ? 'Ties are settled on hearts, then on who played first.'
+      : s.gain ? `You split the ${s.prize} gear: +${s.gain} each.`
+      : 'Nothing to split here, and nobody is hurt.';
+    return { tone: s.gain ? 'good' : '', text: `${at}: tied on ${mine} gear with ${plural(tiedTop - 1, 'other')}. ${after}` };
   }
   const who = s.fight.winner !== null ? `${state.names[s.fight.winner]} had ${top} gear` : `${tiedTop} players had ${top} gear`;
   const left = s.out ? 'You are out.' : `${plural(s.hp, 'heart')} left.`;
@@ -438,15 +465,19 @@ function describe(t) {
 
 function headline(t) {
   const m = state.match, f = m.frames[t];
-  if (t === LAST) return m.order[0] === 0 ? null : `${state.names[m.order[0]]} won the last square with ${m.gear[m.order[0]]} gear.`;
+  if (t === LAST) { const w = state.result.order[0]; return w === 0 ? null : `${state.names[w]} won the last square with ${m.gear[w]} gear.`; }
+  const crate = m.map.crates[t];
+  if (crate) {
+    const here = f.present.get(crate.cell) || [];
+    const takers = here.filter(id => f.gain.has(id)), taker = takers[0];
+    if (takers.includes(0)) return null;
+    if (takers.length > 1) return `Crate: ${takers.length} players tied at ${label(crate.cell)} and split it.`;
+    if (taker !== undefined) return `Crate: ${state.names[taker]} took it at ${label(crate.cell)}${here.length > 1 ? ', ahead of ' + plural(here.length - 1, 'other') : ', unopposed'}.`;
+    return here.length ? `Crate: ${here.length} players tied at ${label(crate.cell)}, so it is still there.` : `Crate: nobody went for it at ${label(crate.cell)}. It is still there.`;
+  }
   let best = null;
   for (const [id, gained] of f.gain) if (id !== 0 && (!best || gained > best.gained)) best = { id, gained };
-  if (best && best.gained >= 2) {
-    const cell = state.plans[best.id].path[t], others = f.present.get(cell).length - 1;
-    return `Elsewhere: ${state.names[best.id]} took ${best.gained} gear at ${label(cell)}, ${others ? 'ahead of ' + plural(others, 'other') : 'with nobody else there'}.`;
-  }
-  const ties = f.fights.filter(x => x.winner === null && !x.ids.includes(0)).sort((a, b) => b.ids.length - a.ids.length);
-  return ties.length ? `Elsewhere: ${ties[0].ids.length} players tied at ${label(ties[0].cell)}.` : null;
+  return best && best.gained >= 2 ? `Elsewhere: ${state.names[best.id]} landed alone on ${best.gained} gear at ${label(f.pos[best.id])}.` : null;
 }
 
 function rosterHtml(t, s) {
@@ -456,8 +487,8 @@ function rosterHtml(t, s) {
   const shown = rows.slice(0, 4);
   if (!shown.some(r => r.id === 0)) shown[3] = rows.find(r => r.id === 0);
   const outcome = r => {
-    if (r.id === f.winner) return ['good', t === LAST ? 'wins' : s.lootBefore ? `takes ${s.lootBefore} gear` : 'holds it'];
-    if (r.gear === f.top) return ['', 'tied'];
+    if (r.id === f.winner) return ['good', t === LAST ? 'wins' : f.prize ? `takes ${f.prize} gear` : 'holds it'];
+    if (r.gear === f.top) { const share = state.match.frames[t].gain.get(r.id) || 0; return share && t !== LAST ? ['good', `+${share} gear`] : ['', 'tied']; }
     return ['bad', m.died[r.id] === t ? 'out' : '−1 heart'];
   };
   const items = shown.map(r => {
@@ -468,6 +499,12 @@ function rosterHtml(t, s) {
   return `<ul class="roster">${items}${more > 0 ? `<li><span class="more">and ${more} more</span></li>` : ''}</ul>`;
 }
 
+function routeOf(id) {
+  const m = state.match, path = [];
+  for (let t = 0; t < m.frames.length && t <= m.died[id]; t++) path.push(m.frames[t].pos[id]);
+  return path;
+}
+
 function stepMarks(path) {
   const marks = new Map();
   path.forEach((c, t) => marks.set(c, (marks.get(c) || []).concat(stepLabel(t))));
@@ -475,44 +512,43 @@ function stepMarks(path) {
 }
 
 function cellView(c) {
-  const map = state.map, d = dist(c, map.centre);
-  const view = { cls: ['cell', 'd' + Math.min(d, 4)], loot: map.loot[c], mark: '', crowd: '', disabled: true, aria: label(c) };
+  const m = state.match, map = state.map, d = dist(c, map.centre);
+  const view = { cls: ['cell', 'd' + Math.min(d, 4)], loot: 0, crate: '', mark: '', tag: '', you: '', disabled: true };
   if (c === map.centre) view.cls.push('centre');
 
-  if (state.phase === 'plan') {
-    const t = state.path.length;
-    if (t < PICKS) {
-      const legal = t === 0 || nextCells(map, state.path[t - 1], t).includes(c);
-      if (d > ZONE[t]) view.cls.push('gone');
-      if (legal) { view.disabled = false; if (t > 0) view.cls.push('legal'); }
+  if (state.phase === 'play') {
+    const t = m.t, now = map.crates[t], next = map.crates[t + 1];
+    view.loot = m.loot[c];
+    if (now && now.cell === c) { view.crate = `<span class="crate">+${now.gear}</span>`; view.cls.push('hascrate'); }
+    else if (next && next.cell === c) view.crate = `<span class="crate later">+${next.gear}</span>`;
+    if (d > ZONE[t]) view.cls.push('gone');
+    if (t > 0) {
+      const here = [];
+      for (let i = 0; i < m.n; i++) if (m.alive[i] && m.pos[i] === c) here.push(i);
+      const others = here.filter(i => i !== 0);
+      if (here.length) view.mark = `<i class="count">${here.length}</i>`;
+      if (others.length) {
+        const top = Math.max(...others.map(i => m.gear[i]));
+        const tone = !m.alive[0] ? '' : top > m.gear[0] ? 'danger' : top === m.gear[0] ? 'even' : '';
+        view.tag = `<span class="tag ${tone}">▲${top}</span>`;
+      }
+      if (here.includes(0)) { view.cls.push('you'); view.you = '<span class="youlabel">YOU</span>'; }
     }
-    const marks = stepMarks(t === PICKS ? [...state.path, map.centre] : state.path).get(c);
-    if (marks) view.mark = `<i class="step">${marks.join('·')}</i>`;
-    const crowd = state.lastDrops && state.lastDrops.get(c);
-    if (crowd > 1) view.crowd = '×' + crowd;
+    if (m.alive[0] && t < LAST && legalMoves(m, 0).includes(c)) { view.disabled = false; if (t > 0) view.cls.push('legal'); }
+    if (state.sel === c) view.cls.push('sel');
     return view;
   }
 
-  if (state.phase === 'replay') {
-    const f = state.match.frames[state.t];
-    view.loot = f.loot[c];
-    if (d > ZONE[state.t]) view.cls.push('gone');
-    const here = f.present.get(c) || [];
-    if (here.includes(0)) view.cls.push('you');
-    if (here.length) view.mark = `<i class="${here.length > 1 ? 'fight' : 'count'}">${here.length}</i>`;
-    return view;
-  }
-
-  view.cls = view.cls.filter(k => !/^d\d$/.test(k));
+  view.loot = map.loot[c];
   if (state.overlay === 'drops') {
-    const count = state.plans.filter(p => p.path[0] === c).length;
+    view.cls = view.cls.filter(k => !/^d\d$/.test(k));
+    const count = m.frames[0].pos.filter(p => p === c).length;
     if (count) { view.cls.push('h' + Math.min(count, 4)); view.mark = `<i class="ghost">${count}</i>`; }
   } else {
-    const who = state.overlay === 'winner' ? state.match.order[0] : 0;
-    const marks = stepMarks(state.plans[who].path).get(c);
-    view.cls.push('d' + Math.min(d, 4));
+    const marks = stepMarks(routeOf(state.overlay === 'winner' ? state.result.order[0] : 0)).get(c);
     if (marks) view.mark = `<i class="step">${marks.join('·')}</i>`;
   }
+  map.crates.forEach((crate, t) => { if (crate && crate.cell === c) view.crate = `<span class="crate later">+${crate.gear}</span>`; });
   return view;
 }
 
@@ -522,31 +558,26 @@ function renderBoard() {
   for (let c = 0; c < N * N; c++) {
     if (col(c) === 0) html += `<span class="axis">${row(c) + 1}</span>`;
     const v = cellView(c);
-    const loot = v.loot ? `<span class="loot${v.loot >= 4 ? ' hot' : ''}">${v.loot}</span>` : '';
-    const crowd = v.crowd ? `<span class="crowd">${v.crowd}</span>` : '';
-    html += `<button type="button" class="${v.cls.join(' ')}" data-c="${c}" aria-label="${v.aria}${v.loot ? ', gear ' + v.loot : ''}"${v.disabled ? ' disabled' : ''}>${loot}<span class="mark">${v.mark}</span>${crowd}</button>`;
+    const loot = v.loot ? `<span class="loot${v.loot >= 3 ? ' hot' : ''}">${v.loot}</span>` : '';
+    html += `<button type="button" class="${v.cls.join(' ')}" data-c="${c}" aria-label="${label(c)}${v.loot ? ', gear ' + v.loot : ''}"${v.disabled ? ' disabled' : ''}>${loot}${v.crate}<span class="mark">${v.mark}</span>${v.tag}${v.you}</button>`;
   }
   el('board').innerHTML = html;
 }
 
-function renderPlan() {
-  const t = state.path.length;
-  el('status').innerHTML = `<span><b>${LOBBY}</b> players</span><span>hearts <b class="pips">${hearts(LIVES)}</b></span><span>amber number = gear on that square</span>`;
-  el('hint').textContent = t === 0
-    ? 'Tap the square you want to land on. Big amber numbers draw a crowd.'
-    : t < PICKS
-      ? `Move ${t}: tap a ringed square, or your own square to stay put. Hatched squares are gone.`
-      : `Your last step is automatic: everyone still standing meets on ${label(state.map.centre)}. Drop in when you are ready.`;
-  const chips = Array.from({ length: ROUNDS }, (_, i) => {
-    const auto = i === LAST, has = auto ? t === PICKS : i < t;
-    const value = auto ? label(state.map.centre) : has ? label(state.path[i]) : '–';
-    return `<div class="stepchip${has ? '' : ' todo'}${auto ? ' auto' : ''}"><span class="k">${auto ? 'Last' : i === 0 ? 'Land' : 'Move ' + i}</span><span class="v">${value}</span></div>`;
-  }).join('');
-  const past = state.history.length ? `<p class="note">This map so far: ${state.history.map(ordinal).join(', ')}. Small ×numbers show where the bots landed last match.</p>` : '';
-  el('panel').innerHTML = `<div class="steps">${chips}</div>
-    <div class="row"><button class="btn small" type="button" id="undo"${t ? '' : ' disabled'}>Undo</button>
-    <button class="btn small" type="button" id="clear"${t ? '' : ' disabled'}>Clear</button><span class="grow"></span>
-    <button class="btn primary" type="button" id="go"${t === PICKS ? '' : ' disabled'}>Drop in</button></div>${past}`;
+function actionLabel() {
+  const m = state.match, t = m.t;
+  if (t === LAST) return 'Go to the last square';
+  if (state.sel === null) return t === 0 ? 'Tap a square to land' : 'Tap a square to move';
+  if (t === 0) return 'Land on ' + label(state.sel);
+  return (state.sel === m.pos[0] ? 'Stay on ' : 'Move to ') + label(state.sel);
+}
+
+function coach() {
+  const m = state.match, t = m.t, crate = m.map.crates[t], next = m.map.crates[t + 1];
+  if (!m.alive[0]) return 'You are out. The match plays on without you.';
+  if (t === 0) return `Tap any square to land. Amber numbers are gear you pick up if you are alone there. The dashed +${next.gear} at ${label(next.cell)} is a crate landing on your first move.`;
+  if (t === LAST) return `Everyone still standing now meets on ${label(m.map.centre)}. The most gear wins.`;
+  return `Move ${t}: tap a ringed square, or your own to stay. A +${crate.gear} crate lands at ${label(crate.cell)} now. A purple ▲ means someone there has more gear than you.`;
 }
 
 function feedHtml(from, upTo) {
@@ -558,55 +589,58 @@ function feedHtml(from, upTo) {
   return html;
 }
 
-function renderReplay() {
-  const t = state.t, f = state.match.frames[t], s = mySquare(t);
-  el('status').innerHTML = `<span><b>${roundName(t)}</b></span><span>standing <b>${f.alive}</b>/${LOBBY}</span><span>hearts <b class="pips">${hearts(f.hp[0])}</b></span><span>gear <b>${f.gear[0]}</b></span>`;
-  const hold = Boolean(s && s.fight);
-  el('hint').textContent = !s ? 'You are out. The match plays on without you.'
-    : hold ? 'Paused on your square. Pills count the players on each square.'
-    : 'Pills count the players on each square. Yours is ringed.';
-  const mine = describe(t), other = headline(t);
-  const card = s
-    ? `<div class="card"><span class="where">${roundName(t)} · ${label(s.cell)}</span><p class="what ${mine.tone || ''}">${mine.text}</p>${rosterHtml(t, s)}</div>`
-    : `<div class="card"><span class="where">${roundName(t)}</span><p class="what">You went out on ${roundName(state.match.died[0]).toLowerCase()}.</p></div>`;
-  const earlier = t > 0 && feedHtml(0, t - 1) ? `<ul class="feed">${feedHtml(0, t - 1)}</ul>` : '';
-  el('panel').innerHTML = `<div class="row"><button class="btn primary" type="button" id="next">${t === LAST ? 'See result' : 'Next round'}</button><span class="grow"></span>
-    ${t === LAST ? '' : '<button class="btn small" type="button" id="skip">Skip to result</button>'}</div>
-    ${card}${other ? `<p class="else">${other}</p>` : ''}${earlier}`;
-  stopTimer();
-  if (!hold && !state.intro) state.timer = setTimeout(advance, PACE);
+function renderPlay() {
+  const m = state.match, t = m.t, done = t - 1;
+  const standing = m.alive.filter(Boolean).length;
+  el('status').innerHTML = `<span><b>${t === 0 ? 'Landing' : t === LAST ? 'Last square' : `Move ${t} of ${LAST - 1}`}</b></span><span>standing <b>${standing}</b>/${LOBBY}</span><span>hearts <b class="pips">${hearts(m.hp[0])}</b></span><span>gear <b>${m.gear[0]}</b></span>`;
+  el('legend').innerHTML = t === 0
+    ? '<span><b class="amber">2</b> gear on the ground</span><span><b class="amber">+3</b> crate, dashed = next move</span>'
+    : '<span><b class="amber">2</b> gear on the ground</span><span><b class="amber">+3</b> crate</span><span><b>●</b> players there</span><span><b class="purple">▲4</b> strongest gear there</span>';
+  el('hint').textContent = coach();
+  let card = '';
+  if (done >= 0) {
+    const s = mySquare(done), mine = describe(done), other = headline(done);
+    card = s
+      ? `<div class="card${state.fresh ? ' fresh' : ''}"><span class="where">${roundName(done)} · ${label(s.cell)}</span><p class="what ${mine.tone || ''}">${mine.text}</p>${rosterHtml(done, s)}</div>`
+      : `<div class="card"><span class="where">${roundName(done)}</span><p class="what">You went out on ${roundName(m.died[0]).toLowerCase()}.</p></div>`;
+    if (other) card += `<p class="else">${other}</p>`;
+  }
+  const action = m.alive[0]
+    ? `<button class="btn primary" type="button" id="commit"${state.sel === null ? ' disabled' : ''}>${actionLabel()}</button>`
+    : '<button class="btn primary" type="button" id="playOut">See how it ends</button>';
+  const earlier = done > 0 && feedHtml(0, done - 1) ? `<ul class="feed">${feedHtml(0, done - 1)}</ul>` : '';
+  el('panel').innerHTML = `<div class="row">${action}</div>${card}${earlier}`;
+  state.fresh = false;
 }
 
 /* One concrete thing the player could act on next time. */
 function lesson() {
-  const m = state.match, winner = m.order[0];
+  const m = state.match, winner = state.result.order[0];
   if (winner === 0) return null;
   const lastHit = m.hits[0][m.hits[0].length - 1];
   if (!m.alive[0] && lastHit.t !== LAST) {
-    const hit = lastHit, t = hit.t;
-    const reach = t === 0 ? nextCells(state.map, hit.cell, 0) : nextCells(state.map, state.plans[0].path[t - 1], t);
-    const lootAt = c => t === 0 ? state.map.loot[c] : m.frames[t - 1].loot[c];
-    const empty = reach.filter(c => c !== hit.cell && !m.frames[t].present.has(c)).sort((a, b) => lootAt(b) - lootAt(a));
-    if (!empty.length) {
-      const gearBefore = id => t === 0 ? 0 : m.frames[t - 1].gear[id];
-      const level = reach.filter(c => c !== hit.cell && m.frames[t].present.get(c).every(id => gearBefore(id) <= hit.mine));
-      if (level.length) return `At ${label(level[0])}, one step away, nobody had more gear than you that round.`;
-      return `Every square within reach had someone stronger on it. You only had ${hit.mine} gear by then, so the damage was done earlier.`;
-    }
-    return `${label(empty[0])}, one step away, was empty that round${lootAt(empty[0]) ? ` and had ${lootAt(empty[0])} gear on it` : ''}.`;
+    const t = lastHit.t, f = m.frames[t];
+    const reach = t === 0 ? nextCells(m.map, lastHit.cell, 0) : nextCells(m.map, m.frames[t - 1].pos[0], t);
+    const safe = reach.filter(c => c !== lastHit.cell && (f.present.get(c) || []).every(id => f.before[id] <= lastHit.mine));
+    const empty = safe.filter(c => !f.present.has(c));
+    if (empty.length) return `${label(empty[0])}, one step away, was empty on that move.`;
+    if (safe.length) return `At ${label(safe[0])}, one step away, nobody had more gear than you on that move.`;
+    return `Every square within reach had someone stronger on it. You only had ${lastHit.mine} gear by then, so the damage was done earlier.`;
   }
   let best = null;
   m.frames.forEach((f, t) => { const gained = f.gain.get(winner) || 0; if (!best || gained > best.gained) best = { t, gained }; });
   if (!best || !best.gained) return null;
-  const cell = state.plans[winner].path[best.t], others = m.frames[best.t].present.get(cell).length - 1;
-  return `${state.names[winner]}'s biggest haul was ${best.gained} gear at ${label(cell)} on ${roundName(best.t).toLowerCase()}, ${others ? 'ahead of ' + plural(others, 'other') : 'with nobody else there'}.`;
+  const f = m.frames[best.t], cell = f.pos[winner], others = f.present.get(cell).length - 1;
+  const fight = f.fights.find(x => x.cell === cell);
+  const how = !others ? 'with nobody else there' : fight && fight.winner === null ? 'from a split' : 'ahead of ' + plural(others, 'other');
+  return `${state.names[winner]}'s biggest haul was ${best.gained} gear at ${label(cell)} on ${roundName(best.t).toLowerCase()}, ${how}.`;
 }
 
 function story() {
-  const m = state.match, winner = m.order[0], name = state.names[winner];
+  const m = state.match, winner = state.result.order[0], name = state.names[winner];
   if (winner === 0) return `You won the last square with ${m.gear[0]} gear.`;
   if (m.alive[0]) {
-    if (m.gear[0] === m.gear[winner]) return `You tied ${name} on ${m.gear[0]} gear at the last square. ${m.hp[winner] > m.hp[0] ? 'They had more hearts left.' : 'They locked in their plan first.'}`;
+    if (m.gear[0] === m.gear[winner]) return `You tied ${name} on ${m.gear[0]} gear at the last square. ${m.hp[winner] > m.hp[0] ? 'They had more hearts left.' : 'They played first.'}`;
     return `You were still standing at the end with ${m.gear[0]} gear. ${name} won with ${m.gear[winner]}.`;
   }
   const hit = m.hits[0][m.hits[0].length - 1];
@@ -617,13 +651,14 @@ function story() {
 
 function renderResult() {
   const m = state.match, tip = lesson();
-  el('status').innerHTML = `<span>gear <b>${m.gear[0]}</b></span><span>hearts <b class="pips">${hearts(m.hp[0])}</b></span><span>this map: <b>${state.history.map(ordinal).join(', ')}</b></span>`;
+  el('status').innerHTML = `<span>gear <b>${m.gear[0]}</b></span><span>hearts <b class="pips">${hearts(m.hp[0])}</b></span><span>this island: <b>${state.history.map(ordinal).join(', ')}</b></span>`;
+  el('legend').innerHTML = '<span><b class="amber">+3</b> where the crates landed</span>';
   el('hint').textContent = story();
   const seg = [['you', 'Your route'], ['drops', 'All landings'], ['winner', 'Winner\'s route']]
     .map(([k, text]) => `<button type="button" data-overlay="${k}" aria-pressed="${state.overlay === k}">${text}</button>`).join('');
-  el('panel').innerHTML = `<div class="place">${ordinal(m.rank[0])} <small>of ${LOBBY}</small></div>
+  el('panel').innerHTML = `<div class="place">${ordinal(state.result.rank[0])} <small>of ${LOBBY}</small></div>
     ${tip ? `<p class="tip">${tip}</p>` : ''}
-    <div class="row"><button class="btn primary" type="button" id="again">Same map, new plan</button><button class="btn" type="button" id="fresh">New map</button></div>
+    <div class="row"><button class="btn primary" type="button" id="again">Play this island again</button><button class="btn" type="button" id="fresh">New island</button></div>
     <div class="seg" role="group" aria-label="Map overlay">${seg}</div>
     <ul class="feed">${feedHtml(0, LAST)}</ul>`;
 }
@@ -633,37 +668,32 @@ function render() {
   el('game').hidden = state.intro;
   el('help').hidden = state.intro;
   el('newMap').hidden = state.intro;
-  if (state.intro) return stopTimer();
+  if (state.intro) return;
   renderBoard();
-  if (state.phase === 'plan') renderPlan();
-  else if (state.phase === 'replay') renderReplay();
+  if (state.phase === 'play') renderPlay();
   else renderResult();
 }
 
 el('board').addEventListener('click', event => {
   const button = event.target.closest('.cell');
-  if (!button || button.disabled || state.phase !== 'plan') return;
-  state.path.push(Number(button.dataset.c));
+  if (!button || button.disabled || state.phase !== 'play') return;
+  state.sel = Number(button.dataset.c);
   render();
 });
 
 el('panel').addEventListener('click', event => {
   const target = event.target.closest('button');
   if (!target) return;
-  if (target.dataset.overlay) state.overlay = target.dataset.overlay;
-  else if (target.id === 'undo') state.path.pop();
-  else if (target.id === 'clear') state.path = [];
-  else if (target.id === 'go') return dropIn();
-  else if (target.id === 'next') return advance();
-  else if (target.id === 'skip') { stopTimer(); state.phase = 'result'; }
-  else if (target.id === 'again') return startPlan();
-  else if (target.id === 'fresh') return newMap();
-  render();
+  if (target.dataset.overlay) { state.overlay = target.dataset.overlay; return render(); }
+  if (target.id === 'commit' && state.sel !== null) return commit();
+  if (target.id === 'playOut') return playOut();
+  if (target.id === 'again') return startRun();
+  if (target.id === 'fresh') return newIsland();
 });
 
-el('newMap').addEventListener('click', newMap);
+el('newMap').addEventListener('click', newIsland);
 el('help').addEventListener('click', () => { state.intro = true; render(); });
 el('start').addEventListener('click', () => { state.intro = false; markIntroSeen(); render(); });
 state.intro = !introSeen();
-newMap();
+newIsland();
 </script>
