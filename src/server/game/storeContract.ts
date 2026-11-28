@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { boardScore, type GameStore, type RouteRecord, type RunRecord } from './store';
+
+const ISLAND = '2026-12-01';
+
+function run(overrides: Partial<RunRecord> = {}): RunRecord {
+  return {
+    islandId: ISLAND,
+    userId: 't2_ann',
+    username: 'ann',
+    practice: false,
+    seats: [{ kind: 'you' }, { kind: 'house', name: 'House Heron', persona: 'steady' }],
+    choices: [16],
+    finished: false,
+    startedAt: 1000,
+    finishedAt: null,
+    ...overrides,
+  };
+}
+
+function route(userId: string, overrides: Partial<RouteRecord> = {}): RouteRecord {
+  return { userId, username: userId.slice(3), route: [16, 17, 17, 24, 24], place: 5, shared: false, gear: 3, hearts: 2, finishedAt: 1000, late: false, ...overrides };
+}
+
+/** The behaviour every GameStore must have. Run it against each implementation. */
+export function describeStore(name: string, make: () => GameStore): void {
+  describe(`${name}: GameStore contract`, () => {
+    let store: GameStore;
+    beforeEach(() => {
+      store = make();
+    });
+
+    it('returns null for a run that was never saved', async () => {
+      expect(await store.getRun(ISLAND, 't2_ann', false)).toBeNull();
+    });
+
+    it('returns a saved run, keeping official and practice runs apart', async () => {
+      await store.saveRun(run());
+      await store.saveRun(run({ practice: true, choices: [30], startedAt: 2000 }));
+      expect(await store.getRun(ISLAND, 't2_ann', false)).toEqual(run());
+      expect((await store.getRun(ISLAND, 't2_ann', true))?.choices).toEqual([30]);
+      expect(await store.getRun(ISLAND, 't2_bob', false)).toBeNull();
+      expect(await store.getRun('2026-12-02', 't2_ann', false)).toBeNull();
+    });
+
+    it('hands out copies, so changing a returned run does not change the stored one', async () => {
+      await store.saveRun(run());
+      const loaded = await store.getRun(ISLAND, 't2_ann', false);
+      loaded!.choices.push(99);
+      expect((await store.getRun(ISLAND, 't2_ann', false))?.choices).toEqual([16]);
+    });
+
+    it('keeps the first route a user records on an island', async () => {
+      expect(await store.addRoute(ISLAND, route('t2_ann', { gear: 3 }))).toBe(true);
+      expect(await store.addRoute(ISLAND, route('t2_ann', { gear: 9 }))).toBe(false);
+      expect((await store.getRoute(ISLAND, 't2_ann'))?.gear).toBe(3);
+      expect(await store.routeCount(ISLAND)).toBe(1);
+      expect(await store.getRoute(ISLAND, 't2_bob')).toBeNull();
+    });
+
+    it('lists recent routes newest first, up to the limit', async () => {
+      await store.addRoute(ISLAND, route('t2_ann', { finishedAt: 100 }));
+      await store.addRoute(ISLAND, route('t2_bob', { finishedAt: 300 }));
+      await store.addRoute(ISLAND, route('t2_cat', { finishedAt: 200 }));
+      expect((await store.recentRoutes(ISLAND, 10)).map(r => r.userId)).toEqual(['t2_bob', 't2_cat', 't2_ann']);
+      expect((await store.recentRoutes(ISLAND, 2)).map(r => r.userId)).toEqual(['t2_bob', 't2_cat']);
+      expect(await store.routeCount(ISLAND)).toBe(3);
+    });
+
+    it('orders the leaderboard by place, then gear, then hearts, then earlier finish', async () => {
+      await store.addRoute(ISLAND, route('t2_e', { place: 2, gear: 9, hearts: 2, finishedAt: 1 }));
+      await store.addRoute(ISLAND, route('t2_d', { place: 1, gear: 3, hearts: 2, finishedAt: 5 }));
+      await store.addRoute(ISLAND, route('t2_c', { place: 1, gear: 5, hearts: 1, finishedAt: 5 }));
+      await store.addRoute(ISLAND, route('t2_b', { place: 1, gear: 5, hearts: 2, finishedAt: 9 }));
+      await store.addRoute(ISLAND, route('t2_a', { place: 1, gear: 5, hearts: 2, finishedAt: 4 }));
+      expect((await store.leaderboard(ISLAND, 10)).map(r => r.userId)).toEqual(['t2_a', 't2_b', 't2_c', 't2_d', 't2_e']);
+      expect((await store.leaderboard(ISLAND, 2)).map(r => r.userId)).toEqual(['t2_a', 't2_b']);
+    });
+
+    it('scores better results lower', () => {
+      expect(boardScore(route('x', { place: 1, gear: 3 }))).toBeLessThan(boardScore(route('x', { place: 2, gear: 9 })));
+      expect(boardScore(route('x', { place: 1, gear: 9 }))).toBeLessThan(boardScore(route('x', { place: 1, gear: 3 })));
+      expect(boardScore(route('x', { gear: 5, hearts: 2 }))).toBeLessThan(boardScore(route('x', { gear: 5, hearts: 1 })));
+    });
+
+    it('counts landings per square', async () => {
+      expect(await store.landings(ISLAND)).toEqual(new Array(49).fill(0));
+      await store.addLanding(ISLAND, 16);
+      await store.addLanding(ISLAND, 16);
+      await store.addLanding(ISLAND, 3);
+      const landings = await store.landings(ISLAND);
+      expect(landings[16]).toBe(2);
+      expect(landings[3]).toBe(1);
+      expect(landings).toHaveLength(49);
+    });
+
+    it('starts a player with empty stats and keeps what is saved', async () => {
+      expect(await store.getStats('t2_ann')).toEqual({ streak: 0, lastIslandId: null, runs: 0, wins: 0 });
+      await store.saveStats('t2_ann', { streak: 3, lastIslandId: ISLAND, runs: 4, wins: 1 });
+      expect(await store.getStats('t2_ann')).toEqual({ streak: 3, lastIslandId: ISLAND, runs: 4, wins: 1 });
+      expect((await store.getStats('t2_bob')).runs).toBe(0);
+    });
+
+    it('records an island\'s winner once', async () => {
+      expect(await store.getWinner(ISLAND)).toBeNull();
+      expect(await store.setWinner(ISLAND, route('t2_ann'))).toBe(true);
+      expect(await store.setWinner(ISLAND, route('t2_bob'))).toBe(false);
+      expect((await store.getWinner(ISLAND))?.userId).toBe('t2_ann');
+    });
+
+    it('remembers which island a post shows', async () => {
+      expect(await store.getPostIsland('t3_abc')).toBeNull();
+      await store.setPostIsland('t3_abc', ISLAND);
+      expect(await store.getPostIsland('t3_abc')).toBe(ISLAND);
+    });
+
+    it('keeps islands separate', async () => {
+      await store.addRoute(ISLAND, route('t2_ann'));
+      await store.addLanding(ISLAND, 16);
+      expect(await store.routeCount('2026-12-02')).toBe(0);
+      expect(await store.leaderboard('2026-12-02', 10)).toEqual([]);
+      expect((await store.landings('2026-12-02'))[16]).toBe(0);
+    });
+  });
+}

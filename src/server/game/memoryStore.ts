@@ -1,0 +1,93 @@
+import { CELL_COUNT, type Cell } from '../../shared/engine/grid';
+import { boardScore, type GameStore, type PlayerStats, type RouteRecord, type RunRecord } from './store';
+
+const EMPTY_STATS: PlayerStats = { streak: 0, lastIslandId: null, runs: 0, wins: 0 };
+
+/** A GameStore held in memory, for tests. */
+export class MemoryStore implements GameStore {
+  private readonly runs = new Map<string, RunRecord>();
+  private readonly routes = new Map<string, Map<string, RouteRecord>>();
+  private readonly landingCounts = new Map<string, number[]>();
+  private readonly stats = new Map<string, PlayerStats>();
+  private readonly winners = new Map<string, RouteRecord>();
+  private readonly postIslands = new Map<string, string>();
+
+  private routesOn(islandId: string): RouteRecord[] {
+    return [...(this.routes.get(islandId)?.values() ?? [])].map(route => structuredClone(route));
+  }
+
+  async getRun(islandId: string, userId: string, practice: boolean): Promise<RunRecord | null> {
+    const run = this.runs.get(`${islandId}|${userId}|${practice}`);
+    return run ? structuredClone(run) : null;
+  }
+
+  async saveRun(run: RunRecord): Promise<void> {
+    this.runs.set(`${run.islandId}|${run.userId}|${run.practice}`, structuredClone(run));
+  }
+
+  async addRoute(islandId: string, route: RouteRecord): Promise<boolean> {
+    const onIsland = this.routes.get(islandId) ?? new Map<string, RouteRecord>();
+    if (onIsland.has(route.userId)) return false;
+    onIsland.set(route.userId, structuredClone(route));
+    this.routes.set(islandId, onIsland);
+    return true;
+  }
+
+  async recentRoutes(islandId: string, limit: number): Promise<RouteRecord[]> {
+    return this.routesOn(islandId)
+      .sort((a, b) => b.finishedAt - a.finishedAt)
+      .slice(0, limit);
+  }
+
+  async routeCount(islandId: string): Promise<number> {
+    return this.routes.get(islandId)?.size ?? 0;
+  }
+
+  async leaderboard(islandId: string, limit: number): Promise<RouteRecord[]> {
+    return this.routesOn(islandId)
+      .sort((a, b) => boardScore(a) - boardScore(b) || a.finishedAt - b.finishedAt || a.userId.localeCompare(b.userId))
+      .slice(0, limit);
+  }
+
+  async getRoute(islandId: string, userId: string): Promise<RouteRecord | null> {
+    const route = this.routes.get(islandId)?.get(userId);
+    return route ? structuredClone(route) : null;
+  }
+
+  async addLanding(islandId: string, cell: Cell): Promise<void> {
+    const counts = this.landingCounts.get(islandId) ?? new Array<number>(CELL_COUNT).fill(0);
+    counts[cell] = (counts[cell] ?? 0) + 1;
+    this.landingCounts.set(islandId, counts);
+  }
+
+  async landings(islandId: string): Promise<number[]> {
+    return [...(this.landingCounts.get(islandId) ?? new Array<number>(CELL_COUNT).fill(0))];
+  }
+
+  async getStats(userId: string): Promise<PlayerStats> {
+    return { ...(this.stats.get(userId) ?? EMPTY_STATS) };
+  }
+
+  async saveStats(userId: string, stats: PlayerStats): Promise<void> {
+    this.stats.set(userId, { ...stats });
+  }
+
+  async getWinner(islandId: string): Promise<RouteRecord | null> {
+    const winner = this.winners.get(islandId);
+    return winner ? structuredClone(winner) : null;
+  }
+
+  async setWinner(islandId: string, winner: RouteRecord): Promise<boolean> {
+    if (this.winners.has(islandId)) return false;
+    this.winners.set(islandId, structuredClone(winner));
+    return true;
+  }
+
+  async getPostIsland(postId: string): Promise<string | null> {
+    return this.postIslands.get(postId) ?? null;
+  }
+
+  async setPostIsland(postId: string, islandId: string): Promise<void> {
+    this.postIslands.set(postId, islandId);
+  }
+}
