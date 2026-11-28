@@ -34,6 +34,11 @@ export function dayNumber(islandId: string): number {
   return Math.round((startOf(islandId) - startOf(FIRST_ISLAND)) / DAY_MS) + 1;
 }
 
+/** The first millisecond of the island's own UTC day. */
+export function opensAt(islandId: string): number {
+  return startOf(islandId);
+}
+
 /** The first millisecond of the next UTC day. */
 export function closesAt(islandId: string): number {
   return startOf(islandId) + DAY_MS;
