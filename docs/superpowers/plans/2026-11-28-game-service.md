@@ -589,3 +589,24 @@ Expected: every test passes, no type errors.
 git add src/server/game/day.test.ts
 git commit -m "test: play a whole day through the game service"
 ```
+
+---
+
+## Changes after the final review (2026-11-28)
+
+The plan above is as written. These changed when the finished branch was reviewed:
+
+- `GameStore.createRun(run): Promise<boolean>` (first wins; a finished practice run may be replaced) and `GameStore.saveRun(run, expectedChoices): Promise<boolean>` (refused unless the stored run has the same `startedAt` and exactly that many choices). These stop two requests at once from building two lobbies or playing one round twice.
+- `GameStore.addRoute` also counts the landing square, as one step. `addLanding` is gone.
+- `GameStore.pinIslandRules(islandId, rules): Promise<IslandRules>`: an island keeps the twist and numbers it was first opened with. `dailyRules(islandId)` gives today's rules; `dailyIsland(keyed, islandId, rules?)` takes the pinned ones.
+- `RunRecord.outcome` is stored at finish and served from then on. `RunOutcome` and `IslandRules` are defined in `store.ts`.
+- `PlayerStats.lastIslandId` is now `lastPlayedOn`: the streak counts consecutive calendar days played.
+- `open` records a finished official run that has no route, so a finish that failed halfway repairs itself.
+- `open`, `move` and `results` refuse a visitor with no user id, and an island whose day has not started (`opensAt`).
+
+Carried into the Devvit adapter plan:
+
+- The Redis store must pass `describeStore`. `createRun`, `saveRun` and `addRoute` need a transaction or a set-if-absent gate; confirm Devvit's `watch`/`multi`/`exec` and `hSetNX` in the scaffold first.
+- Leaderboard: a sorted set scored by `boardScore`, with the member `zero-padded finishedAt + ':' + userId` so ties order the same way.
+- Take the island from the post (`getPostIsland`), never from the client. Reject logged-out visitors before calling the service.
+- The client plan adds the winner's route to the finished-run view.
