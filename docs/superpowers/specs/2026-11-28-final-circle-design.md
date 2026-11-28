@@ -168,8 +168,8 @@ One person has played it. Fun with real players is unproven and is the main prod
 
 ## 7. Daily content
 
-- Each day's island comes from a seed derived from the date and a secret held by the app, so future islands cannot be predicted from the client.
-- The seed decides the ground gear, the last square and the crate squares.
+- Each day's island comes from seeds derived from the date and a secret held by the app, using a keyed hash (HMAC), so future islands cannot be predicted from the client.
+- One seed decides the last square and the ground gear, which players can see. A second, independent seed decides the crate squares, so the visible ground cannot be used to work out where later crates will land.
 - Each island has a generated name, used in the post title.
 - Each day has one twist drawn from a small set. A twist is a change to the configuration, not new code. Launch with at least five, for example:
   - Rich island: more gear on the ground.

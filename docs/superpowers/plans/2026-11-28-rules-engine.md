@@ -610,3 +610,19 @@ If a balance bound fails while every rule test passes, do not loosen the bound: 
 git add src/shared/engine/sim.ts src/shared/engine/index.ts src/shared/engine/sim.test.ts
 git commit -m "feat: add match simulation and balance guard"
 ```
+
+---
+
+## Changes after the final review (2026-11-28)
+
+The plan above is as written. Two things changed when the finished branch was reviewed:
+
+- `makeIsland(seed: number, crateSeed: number, config: GameConfig): Island`, and `Island` gained `crateSeed`. Crates are drawn from `crateSeed` alone, because anyone who can see the ground can search for `seed`.
+- `resolveRound` rejects a choice list with a hole in it, as well as `null`.
+
+Carried into the server plan:
+
+- Daily seeds come from a keyed hash (HMAC) of the date, never from `seedFromText`.
+- `MatchState` and `RoundResult` must never be sent to a client. The first server task is a tested `viewFor(state, player)`.
+- An `Rng` cannot be stored. Rebuild it each round from a stored, keyed lobby seed and the round number.
+- The double-drop twist is not tuned and should not ship as it is.
