@@ -2,7 +2,7 @@ import { ROUNDS, type GameConfig } from './config';
 import { houseChoice, makePersona } from './house';
 import { makeIsland, type Island } from './island';
 import { isStanding, newMatch, resolveRound, type MatchState } from './match';
-import { makeRng, type Rng } from './rng';
+import { makeRng, seedFromText, type Rng } from './rng';
 import { standings } from './standings';
 
 /** Plays a whole match of house players and returns the state after each of the five rounds. */
@@ -34,7 +34,7 @@ function countStanding(state: MatchState): number {
   return state.outRound.filter(round => round === -1).length;
 }
 
-/** Plays `matchesPerSeed` house matches on the island built from each seed and summarises them. */
+/** Plays `matchesPerSeed` house matches on the island built from each seed and summarises them. For balance checks only. */
 export function simulate(seeds: readonly number[], matchesPerSeed: number, config: GameConfig): SimReport {
   const standingTotals = new Array<number>(ROUNDS).fill(0);
   let matches = 0;
@@ -44,7 +44,7 @@ export function simulate(seeds: readonly number[], matchesPerSeed: number, confi
   let winnerGear = 0;
 
   for (const seed of seeds) {
-    const island = makeIsland(seed, config);
+    const island = makeIsland(seed, seedFromText(`crates:${seed}`), config);
     const rng = makeRng(seed * 31 + 7);
     for (let match = 0; match < matchesPerSeed; match++) {
       const states = playHouseMatch(island, config, rng);

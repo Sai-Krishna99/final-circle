@@ -119,6 +119,13 @@ describe('resolveRound: rejected rounds', () => {
     expect(() => resolveRound(newMatch(flatIsland(), smallConfig(2)), [10, null])).toThrow(IllegalMoveError);
   });
 
+  it('rejects a choice list with a hole where a standing player\'s choice should be', () => {
+    const choices = new Array<number | null>(2);
+    choices[0] = 10;
+    const state = newMatch(flatIsland(), smallConfig(2));
+    expect(() => resolveRound(state, choices)).toThrow(IllegalMoveError);
+  });
+
   it('rejects a choice list of the wrong length', () => {
     expect(() => resolveRound(newMatch(flatIsland(), smallConfig(2)), [10])).toThrow(IllegalMoveError);
     expect(() => resolveRound(newMatch(flatIsland(), smallConfig(2)), [10, 11, 12])).toThrow(IllegalMoveError);

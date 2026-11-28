@@ -7,7 +7,7 @@ import { playHouseMatch, simulate } from './sim';
 
 describe('playHouseMatch', () => {
   it('returns the state after each of the five rounds', () => {
-    const states = playHouseMatch(makeIsland(5, DEFAULT_CONFIG), DEFAULT_CONFIG, makeRng(5));
+    const states = playHouseMatch(makeIsland(5, 6, DEFAULT_CONFIG), DEFAULT_CONFIG, makeRng(5));
     expect(states.map(state => state.round)).toEqual([1, 2, 3, 4, 5]);
     expect(states[0]!.position.every(cell => cell >= 0)).toBe(true);
   });

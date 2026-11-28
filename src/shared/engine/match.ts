@@ -79,21 +79,22 @@ function checkChoices(state: MatchState, choices: readonly (Cell | null)[]): voi
   if (choices.length !== state.config.players) {
     throw new IllegalMoveError(`Expected ${state.config.players} choices, got ${choices.length}.`);
   }
-  choices.forEach((choice, player) => {
-    if (!isStanding(state, player)) return;
-    if (choice === null || !legalMoves(state, player).includes(choice)) {
+  for (let player = 0; player < state.config.players; player++) {
+    if (!isStanding(state, player)) continue;
+    const choice = choices[player];
+    if (choice == null || !legalMoves(state, player).includes(choice)) {
       throw new IllegalMoveError(`Player ${player} cannot choose ${choice} in round ${state.round}.`);
     }
-  });
+  }
 }
 
 function playersBySquare(state: MatchState, choices: readonly (Cell | null)[]): Map<Cell, number[]> {
   const bySquare = new Map<Cell, number[]>();
-  choices.forEach((choice, player) => {
-    if (!isStanding(state, player)) return;
-    const cell = choice as Cell;
+  for (let player = 0; player < state.config.players; player++) {
+    if (!isStanding(state, player)) continue;
+    const cell = choices[player] as Cell;
     bySquare.set(cell, [...(bySquare.get(cell) ?? []), player]);
-  });
+  }
   return bySquare;
 }
 

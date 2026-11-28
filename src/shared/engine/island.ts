@@ -10,7 +10,10 @@ export interface Crate {
 }
 
 export interface Island {
+  /** Decides the last square and the ground gear, which every player can see from the start. */
   seed: number;
+  /** Decides where the crates land. Kept apart from `seed` so the visible ground does not reveal them. */
+  crateSeed: number;
   lastSquare: Cell;
   /** Gear on each square before anyone lands. */
   ground: number[];
@@ -41,8 +44,13 @@ function crateCandidates(lastSquare: Cell, ring: number, placed: readonly Crate[
   return onRing.filter(cell => distance(cell, previous.cell) === furthest);
 }
 
-export function makeIsland(seed: number, config: GameConfig): Island {
+/**
+ * Builds an island. The two seeds must be independent secrets: anyone who sees the ground can search
+ * for `seed`, so the crates are drawn from `crateSeed` alone.
+ */
+export function makeIsland(seed: number, crateSeed: number, config: GameConfig): Island {
   const rng = makeRng(seed);
+  const crateRng = makeRng(crateSeed);
   const col = 2 + Math.floor(rng() * 3);
   const row = 2 + Math.floor(rng() * 3);
   const lastSquare = cellAt(col, row);
@@ -55,9 +63,9 @@ export function makeIsland(seed: number, config: GameConfig): Island {
     const round = index + 1;
     for (const gear of gears) {
       const candidates = crateCandidates(lastSquare, config.zone[round] ?? 0, crates, config.crateSpacing);
-      crates.push({ round, cell: pick(rng, candidates), gear });
+      crates.push({ round, cell: pick(crateRng, candidates), gear });
     }
   });
 
-  return { seed, lastSquare, ground, crates };
+  return { seed, crateSeed, lastSquare, ground, crates };
 }

@@ -36,7 +36,7 @@ describe('houseChoice', () => {
     for (let seed = 1; seed <= 50; seed++) {
       const rng = makeRng(seed * 13);
       const personas = Array.from({ length: DEFAULT_CONFIG.players }, () => makePersona(rng));
-      let state = newMatch(makeIsland(seed, DEFAULT_CONFIG), DEFAULT_CONFIG);
+      let state = newMatch(makeIsland(seed, seed + 5000, DEFAULT_CONFIG), DEFAULT_CONFIG);
       while (state.round < ROUNDS) {
         const current = state;
         const choices = personas.map((persona, player) => {
@@ -52,7 +52,7 @@ describe('houseChoice', () => {
   });
 
   it('makes the same choice from the same state, persona and seed', () => {
-    const state = newMatch(makeIsland(3, DEFAULT_CONFIG), DEFAULT_CONFIG);
+    const state = newMatch(makeIsland(3, 4, DEFAULT_CONFIG), DEFAULT_CONFIG);
     expect(houseChoice(state, 0, PERSONAS.steady, makeRng(9))).toBe(houseChoice(state, 0, PERSONAS.steady, makeRng(9)));
   });
 

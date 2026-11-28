@@ -12,7 +12,10 @@ export function makeRng(seed: number): Rng {
   };
 }
 
-/** 32-bit FNV-1a, for turning text such as a date into a seed. */
+/**
+ * 32-bit FNV-1a, for turning text into a seed. It is not a keyed hash and can be reversed, so never
+ * use it to derive a seed that has to stay secret, such as a daily island's.
+ */
 export function seedFromText(text: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
