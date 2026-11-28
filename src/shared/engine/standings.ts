@@ -25,9 +25,9 @@ function compare(a: readonly number[], b: readonly number[]): number {
 export function standings(state: MatchState): Placement[] {
   const players = state.outRound.map((_, player) => ({ player, strength: strength(state, player) }));
   players.sort((a, b) => compare(a.strength, b.strength) || a.player - b.player);
-  return players.map(({ player, strength: own }, index) => {
+  return players.map(({ player, strength: own }) => {
     const level = players.filter(other => compare(own, other.strength) === 0);
     const place = 1 + players.findIndex(other => compare(own, other.strength) === 0);
-    return { player, place: Math.min(place, index + 1), shared: level.length > 1 };
+    return { player, place, shared: level.length > 1 };
   });
 }
