@@ -42,3 +42,108 @@ export function legalMoves(state: MatchState, player: number): Cell[] {
   if (state.round === LAST_ROUND) return [state.island.lastSquare];
   return reachable(state.position[player] as Cell).filter(cell => inZone(state.island, state.config, cell, state.round));
 }
+
+/** What happened on one occupied square in a round. */
+export interface SquareResult {
+  cell: Cell;
+  /** Players on the square, ascending. */
+  players: number[];
+  /** Gear each of those players held before the round, in the same order. */
+  gearBefore: number[];
+  /** Gear on the square as the round resolved, crates included. */
+  prize: number;
+  /** Players who gained gear here. */
+  takers: number[];
+  /** Gear each taker gained. */
+  share: number;
+  /** Players who lost a heart here. */
+  hurt: number[];
+}
+
+export interface RoundResult {
+  round: number;
+  /** Occupied squares only, ascending by square. */
+  squares: SquareResult[];
+  state: MatchState;
+}
+
+export class IllegalMoveError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'IllegalMoveError';
+  }
+}
+
+function checkChoices(state: MatchState, choices: readonly (Cell | null)[]): void {
+  if (state.round >= ROUNDS) throw new IllegalMoveError('The match is finished.');
+  if (choices.length !== state.config.players) {
+    throw new IllegalMoveError(`Expected ${state.config.players} choices, got ${choices.length}.`);
+  }
+  choices.forEach((choice, player) => {
+    if (!isStanding(state, player)) return;
+    if (choice === null || !legalMoves(state, player).includes(choice)) {
+      throw new IllegalMoveError(`Player ${player} cannot choose ${choice} in round ${state.round}.`);
+    }
+  });
+}
+
+function playersBySquare(state: MatchState, choices: readonly (Cell | null)[]): Map<Cell, number[]> {
+  const bySquare = new Map<Cell, number[]>();
+  choices.forEach((choice, player) => {
+    if (!isStanding(state, player)) return;
+    const cell = choice as Cell;
+    bySquare.set(cell, [...(bySquare.get(cell) ?? []), player]);
+  });
+  return bySquare;
+}
+
+function settleSquare(cell: Cell, players: number[], gear: readonly number[], prize: number): SquareResult {
+  const gearBefore = players.map(player => gear[player] as number);
+  const most = Math.max(...gearBefore);
+  const strongest = players.filter((_, index) => gearBefore[index] === most);
+  const share = Math.ceil(prize / strongest.length);
+  return {
+    cell,
+    players,
+    gearBefore,
+    prize,
+    takers: share > 0 ? strongest : [],
+    share,
+    hurt: players.filter((_, index) => (gearBefore[index] as number) < most),
+  };
+}
+
+/**
+ * Resolves the next round. `choices[player]` is the square that player moves to; the entry for a
+ * player who is out is ignored. Throws IllegalMoveError, changing nothing, if any standing player's
+ * choice is missing or not allowed.
+ */
+export function resolveRound(state: MatchState, choices: readonly (Cell | null)[]): RoundResult {
+  checkChoices(state, choices);
+  const round = state.round;
+  const ground = [...state.ground];
+  for (const crate of state.island.crates) {
+    if (crate.round === round) ground[crate.cell] = (ground[crate.cell] as number) + crate.gear;
+  }
+
+  const position = [...state.position];
+  const gear = [...state.gear];
+  const hearts = [...state.hearts];
+  const outRound = [...state.outRound];
+  const bySquare = playersBySquare(state, choices);
+  const squares = [...bySquare.keys()]
+    .sort((a, b) => a - b)
+    .map(cell => settleSquare(cell, bySquare.get(cell) as number[], state.gear, ground[cell] as number));
+
+  for (const square of squares) {
+    for (const player of square.players) position[player] = square.cell;
+    for (const player of square.takers) gear[player] = (gear[player] as number) + square.share;
+    if (square.takers.length > 0) ground[square.cell] = 0;
+    for (const player of square.hurt) {
+      hearts[player] = (hearts[player] as number) - 1;
+      if (hearts[player] === 0) outRound[player] = round;
+    }
+  }
+
+  return { round, squares, state: { ...state, round: round + 1, position, gear, hearts, outRound, ground } };
+}
