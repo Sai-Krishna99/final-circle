@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { closesAt, dailyIsland, keyedWith } from './daily';
+import { MemoryStore } from './memoryStore';
+import { GameService, RunStateError } from './service';
+import { DAY1, during, greedy, playOut, session } from './serviceTesting';
+import { boardScore, type RouteRecord } from './store';
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+let store: MemoryStore;
+let service: GameService;
+beforeEach(() => {
+  store = new MemoryStore();
+  service = new GameService(store, 'test-secret');
+});
+
+async function playMany(count: number): Promise<void> {
+  for (let n = 0; n < count; n++) await playOut(service, session(`p${n}`, during(DAY1, 1) + n), DAY1, greedy);
+}
+
+function lateRoute(overrides: Partial<RouteRecord> = {}): RouteRecord {
+  return { userId: 't2_late', username: 'late', route: [24, 24, 24, 24, 24], place: 1, shared: false, gear: 99, hearts: 2, finishedAt: closesAt(DAY1) + 5, late: true, ...overrides };
+}
+
+describe('results', () => {
+  it('shows the leaderboard but not the landings to someone who has not played', async () => {
+    await playMany(3);
+    const results = await service.results(session('newcomer'), DAY1);
+    expect(results.island).toEqual({ id: DAY1, number: 1, name: dailyIsland(keyedWith('test-secret'), DAY1).name, twist: 'none' });
+    expect(results.played).toBe(3);
+    expect(results.leaderboard).toHaveLength(3);
+    expect(results.yours).toBeNull();
+    expect(results.landings).toBeNull();
+    expect(results.winner).toBeNull();
+    expect(results.stats).toEqual({ streak: 0, lastIslandId: null, runs: 0, wins: 0 });
+  });
+
+  it('shows a player their own route and where everyone landed once they have played', async () => {
+    await playMany(4);
+    const results = await service.results(session('p2'), DAY1);
+    expect(results.yours?.userId).toBe('t2_p2');
+    expect(results.yours?.route.length).toBeGreaterThan(0);
+    expect(results.landings).toHaveLength(49);
+    expect(sum(results.landings!)).toBe(4);
+    expect(results.stats.runs).toBe(1);
+  });
+
+  it('never exposes another player\'s route squares', async () => {
+    await playMany(4);
+    const results = await service.results(session('p2'), DAY1);
+    expect(results.leaderboard.every(entry => entry.route.length === 0)).toBe(true);
+  });
+
+  it('lists at most 20 entries, best first', async () => {
+    await playMany(25);
+    const board = (await service.results(session('p0'), DAY1)).leaderboard;
+    expect(board).toHaveLength(20);
+    const scores = board.map(boardScore);
+    expect(scores).toEqual([...scores].sort((a, b) => a - b));
+    expect((await service.results(session('p0'), DAY1)).played).toBe(25);
+  });
+
+  it('refuses an island whose day has not started', async () => {
+    await expect(service.results(session('ann', during(DAY1)), '2026-12-02')).rejects.toThrow(RunStateError);
+  });
+});
+
+describe('closeIsland', () => {
+  it('refuses to close an island before its day has ended', async () => {
+    await playMany(2);
+    await expect(service.closeIsland(DAY1, closesAt(DAY1) - 1)).rejects.toThrow(RunStateError);
+    expect(await store.getWinner(DAY1)).toBeNull();
+  });
+
+  it('records the best on-time route as the winner, once', async () => {
+    await playMany(5);
+    const best = (await store.leaderboard(DAY1, 1))[0]!;
+    const winner = await service.closeIsland(DAY1, closesAt(DAY1));
+    expect(winner?.userId).toBe(best.userId);
+    await playOut(service, session('straggler', closesAt(DAY1) + 60_000), DAY1, greedy);
+    expect((await service.closeIsland(DAY1, closesAt(DAY1) + 120_000))?.userId).toBe(best.userId);
+    expect((await store.getWinner(DAY1))?.userId).toBe(best.userId);
+  });
+
+  it('does not let a late route win, however good it is', async () => {
+    await playMany(3);
+    await store.addRoute(DAY1, lateRoute());
+    expect((await store.leaderboard(DAY1, 1))[0]!.userId).toBe('t2_late');
+    const winner = await service.closeIsland(DAY1, closesAt(DAY1) + 10);
+    expect(winner).not.toBeNull();
+    expect(winner!.userId).not.toBe('t2_late');
+    expect(winner!.late).toBe(false);
+  });
+
+  it('records nothing for an island nobody finished in time, so it can be closed later', async () => {
+    expect(await service.closeIsland(DAY1, closesAt(DAY1))).toBeNull();
+    await store.addRoute(DAY1, lateRoute());
+    expect(await service.closeIsland(DAY1, closesAt(DAY1) + 10)).toBeNull();
+    expect(await store.getWinner(DAY1)).toBeNull();
+  });
+
+  it('shows the recorded winner in results once the day is closed', async () => {
+    await playMany(3);
+    expect((await service.results(session('p0'), DAY1)).winner).toBeNull();
+    const winner = (await service.closeIsland(DAY1, closesAt(DAY1)))!;
+    expect((await service.results(session('p0', closesAt(DAY1) + 1), DAY1)).winner).toEqual({ username: winner.username, gear: winner.gear });
+  });
+});

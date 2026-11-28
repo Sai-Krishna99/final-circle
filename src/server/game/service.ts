@@ -58,8 +58,27 @@ export class RunStateError extends Error {
   }
 }
 
+/** What a player may see of an island after, or instead of, playing it. */
+export interface IslandResults {
+  island: IslandSummary;
+  /** Official runs finished on this island. */
+  played: number;
+  /** The top entries, best first, with every route's squares removed. */
+  leaderboard: RouteRecord[];
+  /** The player's own entry, with their route. */
+  yours: RouteRecord | null;
+  /** Landings per square. Null until the player has finished their official run. */
+  landings: number[] | null;
+  /** The recorded winner, once the day is closed. */
+  winner: { username: string; gear: number } | null;
+  stats: PlayerStats;
+}
+
 /** How many recent routes a new lobby is drawn from. */
 const ROUTE_POOL = 60;
+const LEADERBOARD_SIZE = 20;
+/** How far down the leaderboard to look for an on-time winner. */
+const WINNER_SEARCH = 100;
 
 function summaryOf(daily: DailyIsland): IslandSummary {
   return { id: daily.id, number: daily.number, name: daily.name, twist: daily.twist };
@@ -145,6 +164,36 @@ export class GameService {
     await this.store.saveRun(next);
     if (next.finished && !practice) await this.record(session, next, final);
     return snapshotOf(next, daily, played);
+  }
+
+  /** The leaderboard and the player's own standing on an island. */
+  async results(session: Session, islandId: string): Promise<IslandResults> {
+    const daily = this.islandFor(session, islandId);
+    const yours = await this.store.getRoute(islandId, session.userId);
+    const winner = await this.store.getWinner(islandId);
+    return {
+      island: summaryOf(daily),
+      played: await this.store.routeCount(islandId),
+      leaderboard: (await this.store.leaderboard(islandId, LEADERBOARD_SIZE)).map(entry => ({ ...entry, route: [] })),
+      yours,
+      landings: yours ? await this.store.landings(islandId) : null,
+      winner: winner ? { username: winner.username, gear: winner.gear } : null,
+      stats: await this.store.getStats(session.userId),
+    };
+  }
+
+  /**
+   * Records the day's winner: the best route finished before the day ended. Safe to call again; the
+   * first recorded winner stands. Returns null, recording nothing, if nobody finished in time.
+   */
+  async closeIsland(islandId: string, now: number): Promise<RouteRecord | null> {
+    if (now < closesAt(islandId)) throw new RunStateError('This island\'s day has not ended.');
+    const recorded = await this.store.getWinner(islandId);
+    if (recorded) return recorded;
+    const winner = (await this.store.leaderboard(islandId, WINNER_SEARCH)).find(entry => !entry.late);
+    if (!winner) return null;
+    await this.store.setWinner(islandId, winner);
+    return winner;
   }
 
   /** The island for an id. Throws if the id is not a date or the island's day has not started. */
