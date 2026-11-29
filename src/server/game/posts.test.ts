@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { configFor } from '../../shared/engine/config';
+import { closesAt, dailyIsland, keyedWith } from './daily';
+import { MemoryStore } from './memoryStore';
+import { createDailyPost, islandForPost, postTitle, runDailyJob, type PostDeps } from './posts';
+import { GameService } from './service';
+import { DAY1, DAY2, during, greedy, playOut, session } from './serviceTesting';
+
+const SECRET = 'test-secret';
+const keyed = keyedWith(SECRET);
+
+let store: MemoryStore;
+let titles: string[];
+let deps: PostDeps;
+beforeEach(() => {
+  store = new MemoryStore();
+  titles = [];
+  deps = {
+    store,
+    keyed,
+    submit: async title => {
+      titles.push(title);
+      return `t3_post${titles.length}`;
+    },
+  };
+});
+
+describe('postTitle', () => {
+  it('names the island, with its twist when it has one', () => {
+    expect(postTitle({ number: 1, name: 'Salt Marsh', twist: 'none' })).toBe('Final Circle #1: Salt Marsh');
+    expect(postTitle({ number: 3, name: 'Gull Ridge', twist: 'heavy-drop' })).toBe('Final Circle #3: Gull Ridge (Heavy drop)');
+  });
+});
+
+describe('createDailyPost', () => {
+  it('submits today\'s post once and maps it to today\'s island', async () => {
+    const first = await createDailyPost(deps, during(DAY1));
+    expect(first).toEqual({ postId: 't3_post1', islandId: DAY1, created: true });
+    expect(titles).toEqual([`Final Circle #1: ${dailyIsland(keyed, DAY1).name}`]);
+    expect(await store.getPostIsland('t3_post1')).toBe(DAY1);
+    expect(await createDailyPost(deps, during(DAY1, 20))).toEqual({ postId: null, islandId: DAY1, created: false });
+    expect(titles).toHaveLength(1);
+  });
+
+  it('submits one post when called twice at once', async () => {
+    const results = await Promise.all([createDailyPost(deps, during(DAY1)), createDailyPost(deps, during(DAY1))]);
+    expect(results.filter(result => result.created)).toHaveLength(1);
+    expect(titles).toHaveLength(1);
+  });
+
+  it('submits a new post the next day', async () => {
+    await createDailyPost(deps, during(DAY1));
+    expect((await createDailyPost(deps, during(DAY2))).created).toBe(true);
+    expect(await store.getPostIsland('t3_post2')).toBe(DAY2);
+  });
+
+  it('lets the post be tried again after a failed submission', async () => {
+    const failing: PostDeps = { ...deps, submit: async () => { throw new Error('reddit is down'); } };
+    await expect(createDailyPost(failing, during(DAY1))).rejects.toThrow('reddit is down');
+    expect((await createDailyPost(deps, during(DAY1))).created).toBe(true);
+  });
+
+  it('submits another post for the same island when forced, and stops the scheduled one repeating it', async () => {
+    const forced = await createDailyPost(deps, during(DAY1), true);
+    expect(forced.created).toBe(true);
+    expect((await createDailyPost(deps, during(DAY1))).created).toBe(false);
+    const again = await createDailyPost(deps, during(DAY1), true);
+    expect(again).toEqual({ postId: 't3_post2', islandId: DAY1, created: true });
+    expect(await store.getPostIsland('t3_post2')).toBe(DAY1);
+  });
+
+  it('titles the post by the island\'s pinned rules', async () => {
+    await store.pinIslandRules(DAY1, { twist: 'fog', config: configFor('fog') });
+    await createDailyPost(deps, during(DAY1));
+    expect(titles[0]).toMatch(/^Final Circle #1: .+ \(Fog bank\)$/);
+  });
+});
+
+describe('islandForPost', () => {
+  it('returns the island a post was made for', async () => {
+    await createDailyPost(deps, during(DAY1));
+    expect(await islandForPost(store, 't3_post1', during(DAY2))).toBe(DAY1);
+  });
+
+  it('gives a post with no island today\'s island, for good', async () => {
+    expect(await islandForPost(store, 't3_handmade', during(DAY1))).toBe(DAY1);
+    expect(await islandForPost(store, 't3_handmade', during(DAY2))).toBe(DAY1);
+  });
+});
+
+describe('runDailyJob', () => {
+  const jobDeps = () => ({ ...deps, service: new GameService(store, SECRET) });
+
+  it('creates today\'s post and records yesterday\'s winner', async () => {
+    const job = jobDeps();
+    await playOut(job.service, session('ann', during(DAY1)), DAY1, greedy);
+    await runDailyJob(job, closesAt(DAY1) + 60_000);
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toContain('Final Circle #2');
+    expect((await store.getWinner(DAY1))?.username).toBe('ann');
+  });
+
+  it('still creates the post when nobody played yesterday', async () => {
+    await runDailyJob(jobDeps(), closesAt(DAY1) + 60_000);
+    expect(titles).toHaveLength(1);
+    expect(await store.getWinner(DAY1)).toBeNull();
+  });
+
+  it('does nothing more when it runs twice', async () => {
+    const job = jobDeps();
+    await playOut(job.service, session('ann', during(DAY1)), DAY1, greedy);
+    await runDailyJob(job, closesAt(DAY1) + 60_000);
+    await playOut(job.service, session('bob', closesAt(DAY1) + 90_000), DAY1, greedy);
+    await runDailyJob(job, closesAt(DAY1) + 120_000);
+    expect(titles).toHaveLength(1);
+    expect((await store.getWinner(DAY1))?.username).toBe('ann');
+  });
+
+  it('still closes yesterday when today\'s post cannot be created', async () => {
+    const job = { ...jobDeps(), submit: async () => { throw new Error('reddit is down'); } };
+    await playOut(job.service, session('ann', during(DAY1)), DAY1, greedy);
+    await expect(runDailyJob(job, closesAt(DAY1) + 60_000)).rejects.toThrow('reddit is down');
+    expect((await store.getWinner(DAY1))?.username).toBe('ann');
+  });
+});
