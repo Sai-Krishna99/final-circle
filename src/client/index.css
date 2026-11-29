@@ -47,8 +47,8 @@
     --you: #ff6a47;
     --you-ink: #16232a;
     --you-wash: rgba(255, 106, 71, 0.2);
-    --storm: rgba(4, 8, 14, 0.7);
-    --storm-wash: rgba(4, 8, 14, 0.45);
+    --storm: rgba(170, 188, 214, 0.42);
+    --storm-wash: rgba(4, 8, 14, 0.5);
     --good: #7fd49b;
     --bad: #ff9a85;
   }
@@ -90,8 +90,8 @@ body {
 .fc-game {
   --side: min(100vw - 40px, 100dvh - 392px, 420px);
   height: 100dvh;
-  width: calc(var(--side) + 40px);
-  max-width: 100vw;
+  width: 100%;
+  max-width: 460px;
   margin: 0 auto;
   box-sizing: border-box;
   padding: 12px 12px 14px;
@@ -111,6 +111,11 @@ body {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+}
+.fc-title .fc-cap {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .fc-stats {
   display: flex;
@@ -188,6 +193,7 @@ body {
 }
 
 .fc-board {
+  align-self: center;
   display: grid;
   grid-template-columns: 16px var(--side);
   grid-template-rows: 14px var(--side);
@@ -264,6 +270,10 @@ body {
   inset: calc(var(--u) * 4);
   border: 1.5px dashed var(--you);
   border-radius: calc(var(--u) * 8);
+}
+/* Every square is open when landing, so ringing them all would say nothing. */
+.fc-map.landing .fc-cell.legal:not(.selected)::after {
+  content: none;
 }
 .fc-cell.selected::after {
   border: 2.5px solid var(--you);
@@ -570,6 +580,19 @@ body {
     --side: min(100vw - 40px, 100dvh - 366px, 420px);
   }
   .fc-key {
+    display: none;
+  }
+}
+
+/* Very short windows: the map keeps its size and the card keeps only its headline. */
+@media (max-height: 620px) {
+  .fc-game {
+    --side: min(100vw - 40px, 100dvh - 304px, 420px);
+  }
+  .fc-card .fc-rows,
+  .fc-card .fc-list,
+  .fc-card .fc-note,
+  .fc-card .fc-coach {
     display: none;
   }
 }

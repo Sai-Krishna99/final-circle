@@ -32,7 +32,7 @@ export const GameScreen = ({ snapshot, selected, busy, error, onSelect, onConfir
       <header className="fc-head">
         <div className="fc-title">
           <span className="fc-cap">
-            Final Circle · Island {island.number} · {TWIST_INFO[island.twist].label}
+            Island {island.number} · {TWIST_INFO[island.twist].label}
             {snapshot.practice ? ' · Practice' : ''}
           </span>
           <h1 className="fc-name">{island.name}</h1>

@@ -7,12 +7,14 @@ type IslandMapProps = {
   summit: Cell | null;
   /** Lets the map animate what just changed. Off for a board seen for the first time. */
   live?: boolean;
+  /** Extra state for the stylesheet, such as `landing`. */
+  state?: string;
   children?: ReactNode;
 };
 
 /** The island as a survey sheet: contour bands rising to the last square, under a grid. */
-export const IslandMap = ({ seed, summit, live = false, children }: IslandMapProps) => (
-  <div className={live ? 'fc-map live' : 'fc-map'}>
+export const IslandMap = ({ seed, summit, live = false, state, children }: IslandMapProps) => (
+  <div className={`fc-map${live ? ' live' : ''}${state ? ` ${state}` : ''}`}>
     {terrain(seed, summit).map((ring, index) => (
       <span
         key={index}

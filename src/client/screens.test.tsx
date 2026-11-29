@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { RunSnapshot } from '../shared/protocol';
+import type { ResultsView, RunSnapshot } from '../shared/protocol';
 import { GameScreen } from './components/GameScreen';
+import { ResultScreen } from './components/ResultScreen';
 import { runAfter } from './fixtures';
 
 const noop = (): void => undefined;
@@ -52,5 +53,62 @@ describe('game screen', () => {
     const markup = game(runAfter(1), null, 'Something went wrong. Try again.');
     expect(markup).toContain('Something went wrong. Try again.');
     expect(count(markup, 'class="fc-cell')).toBe(49);
+  });
+});
+
+describe('result screen', () => {
+  const finished = runAfter(5, { outcome: { place: 2, shared: false, players: 6, gear: 4, hearts: 1, winners: [1] } });
+  const row = (username: string, place: number, gear: number) => ({ username, place, shared: false, gear, hearts: 2, late: false });
+  const results: ResultsView = {
+    island: finished.island,
+    played: 3,
+    leaderboard: [row('ann', 1, 9), row('you', 2, 4), row('bob', 5, 1)],
+    yours: { ...row('you', 2, 4), route: [10, 10, 10, 10], rank: 2 },
+    landings: Array.from({ length: 49 }, (_, cell) => (cell === 10 ? 2 : cell === 30 ? 1 : 0)),
+    winner: null,
+    stats: { streak: 3, runs: 3, wins: 0 },
+  };
+  const now = Date.parse('2026-12-04T17:48:00Z');
+  const screen = (snapshot: RunSnapshot, loaded: ResultsView | null): string =>
+    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} now={now} onPractice={noop} />);
+
+  it('gives the place, the reason and something to try', () => {
+    const markup = screen(finished, results);
+    expect(markup).toContain('2nd');
+    expect(markup).toContain('of 6');
+    expect(markup).toContain('Why:');
+    expect(markup).toContain('Next time:');
+    expect(markup).toContain('Stone Strand');
+  });
+
+  it('draws the route, and offers the landing map once it is known', () => {
+    const markup = screen(finished, results);
+    expect(markup).toContain('Your route');
+    expect(markup).toContain('Where everyone landed');
+    expect(count(markup, 'class="fc-stop')).toBeGreaterThan(0);
+    expect(screen(finished, { ...results, landings: null })).not.toContain('Where everyone landed');
+  });
+
+  it('lists the leaderboard with the player marked, the streak and the next island', () => {
+    const markup = screen(finished, results);
+    expect(markup).toContain('3 played');
+    expect(markup).toContain('1st · 9 gear · 2 hearts');
+    expect(count(markup, 'fc-row mine')).toBe(1);
+    expect(markup).toContain('Streak: 3 days.');
+    expect(markup).toContain('Next island in 6h 12m.');
+    expect(markup).toContain('Practise this island');
+  });
+
+  it('still shows the result when the leaderboard could not be loaded', () => {
+    const markup = screen(finished, null);
+    expect(markup).toContain('2nd');
+    expect(markup).toContain('Your route');
+    expect(markup).not.toContain('played');
+  });
+
+  it('labels a practice run and offers another', () => {
+    const markup = screen({ ...finished, practice: true }, results);
+    expect(markup).toContain('Practice run');
+    expect(markup).toContain('Practise again');
   });
 });

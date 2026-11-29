@@ -3,7 +3,7 @@ import { newMatch } from '../shared/engine/match';
 import { flatIsland, smallConfig } from '../shared/engine/testing';
 import type { BoardRow, RunOutcome, RunSnapshot, SeatName, StartCard } from '../shared/protocol';
 import { boardView, type RosterEntry, type RoundView } from '../shared/view';
-import { actionLabel, briefing, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, outcomeLine, playLabel, roundLabel, squareIntel, whyLine } from './copy';
+import { actionLabel, briefing, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, outcomeLine, playLabel, roundLabel, routeSteps, squareIntel, whyLine } from './copy';
 
 const seats: SeatName[] = [
   { name: 'you', house: false },
@@ -211,6 +211,24 @@ describe('result explanations', () => {
   it('says so when you reached a crate and someone stronger took it', () => {
     const beaten = view([entry(1, 6, { gained: 8 }), entry(0, 2, { hurt: true })], { round: 3, cell: 12, crates: [{ cell: 12, gear: 8, takers: [1], contenders: 2 }] });
     expect(nextTimeLine(snap([beaten], {}))).toBe('You reached the +8 crate on F2, but ann had more gear. Arrive stronger, or pick a quieter square.');
+  });
+
+  it('lists each stop of the route with what it brought', () => {
+    const landing = view([entry(0, 0, { gained: 2 })], { round: 0, cell: 30 });
+    const fight = view([entry(1, 6), entry(0, 2, { hurt: true })], { round: 1, cell: 24 });
+    const end = view([entry(0, 9), entry(1, 4, { hurt: true })], { round: 4, cell: 18 });
+    expect(routeSteps(snap([landing, fight, quiet, end], { place: 1, winners: [0] }))).toEqual([
+      { tag: 'L', where: 'C5', what: '+2 gear' },
+      { tag: '1', where: 'D4', what: 'lost a heart' },
+      { tag: '3', where: 'D3', what: '+1 gear' },
+      { tag: '▲', where: 'E3', what: 'won' },
+    ]);
+    const fatal = view([entry(1, 6), entry(0, 2, { hurt: true, out: true })], { round: 2, cell: 23 });
+    const after = view([], { round: 3, cell: null });
+    expect(routeSteps(snap([landing, fatal, after], { place: 20 }))).toEqual([
+      { tag: 'L', where: 'C5', what: '+2 gear' },
+      { tag: '2', where: 'C4', what: 'out' },
+    ]);
   });
 
   it('falls back to the heart you lost, then to a practice run', () => {

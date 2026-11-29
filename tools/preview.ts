@@ -30,6 +30,15 @@ app.route(
     now: () => Date.now(),
   }),
 );
+// The screens side by side at the sizes that matter: a tall phone, a short phone, and the feed card narrow and wide.
+const frame = (src: string, width: number, height: number): string =>
+  `<figure><figcaption>${src} at ${width}x${height}</figcaption><iframe src="${src}" width="${width}" height="${height}"></iframe></figure>`;
+app.get('/', c =>
+  c.html(
+    `<!doctype html><title>Final Circle preview</title><style>body{display:flex;flex-wrap:wrap;gap:24px;margin:24px;font:14px system-ui;background:#888}iframe{border:0;display:block}figure{margin:0}</style>` +
+      frame('/game.html', 390, 844) + frame('/game.html', 390, 640) + frame('/game.html', 360, 560) + frame('/splash.html', 390, 512) + frame('/splash.html', 720, 512),
+  ),
+);
 app.use('/*', serveStatic({ root: './dist/client' }));
 
 serve({ fetch: app.fetch, port: PORT });

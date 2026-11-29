@@ -50,7 +50,7 @@ export const Board = ({ board, seed, selected, motion, clash, onSelect }: BoardP
           <span key={number}>{number}</span>
         ))}
       </div>
-      <IslandMap seed={seed} summit={board.lastSquare} live={motion.live}>
+      <IslandMap seed={seed} summit={board.lastSquare} live={motion.live} {...(board.round === 0 ? { state: 'landing' } : {})}>
         {cells.map((cell) => (
           <button
             key={cell.cell}
