@@ -11,6 +11,7 @@ function switchingRedis(): { redis: RedisLike; use(target: FakeRedis): void } {
   const redis: RedisLike = {
     get: key => current.get(key),
     set: (key, value, options) => current.set(key, value, options),
+    expire: (key, seconds) => current.expire(key, seconds),
     del: (...keys) => current.del(...keys),
     hGet: (key, field) => current.hGet(key, field),
     hMGet: (key, fields) => current.hMGet(key, fields),
@@ -80,6 +81,7 @@ function redisMethods(redis: FakeRedis): RedisLike {
   return {
     get: key => redis.get(key),
     set: (key, value, options) => redis.set(key, value, options),
+    expire: (key, seconds) => redis.expire(key, seconds),
     del: (...keys) => redis.del(...keys),
     hGet: (key, field) => redis.hGet(key, field),
     hMGet: (key, fields) => redis.hMGet(key, fields),

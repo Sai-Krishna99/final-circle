@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeRedis } from './fakeRedis';
 import { RedisStore } from './redisStore';
 import { describeStore } from './storeContract';
@@ -132,5 +132,86 @@ describe('a missing key reported as null', () => {
     const redis = new FakeRedis();
     const nulls = Object.assign(Object.create(redis) as FakeRedis, { get: async () => null as unknown as undefined });
     expect(await new RedisStore(nulls).hasCommented(ISLAND, 't2_ann')).toBe(false);
+  });
+});
+
+describe('retention of player data', () => {
+  const DAY = 86_400_000;
+  const stats = { streak: 2, lastPlayedOn: ISLAND, runs: 2, wins: 1 };
+  let now: number;
+  let store: RedisStore;
+  const later = (days: number): void => {
+    now += days * DAY;
+  };
+
+  beforeEach(async () => {
+    now = Date.parse('2026-12-01T12:00:00Z');
+    store = new RedisStore(new FakeRedis(() => now), () => now);
+    await store.createRun(run());
+    await store.addRoute(ISLAND, route('t2_ann'));
+    await store.setWinner(ISLAND, route('t2_ann'));
+    await store.saveStats('t2_ann', stats);
+    await store.claimComment(ISLAND, 't2_ann');
+    await store.setCommentUrl(ISLAND, 't2_ann', 'https://reddit.test/c1');
+    await store.pinIslandRules(ISLAND, { twist: 'fog', config: {} as never });
+    await store.setPostIsland('t3_post', ISLAND);
+    await store.setIslandPost(ISLAND, 't3_post');
+    await store.setPostThread('t3_post', 't1_thread');
+    await store.pinFirstIsland(ISLAND);
+  });
+
+  it('keeps everything about a player for 29 days', async () => {
+    later(29);
+    expect(await store.getRun(ISLAND, 't2_ann', false)).not.toBeNull();
+    expect(await store.getRoute(ISLAND, 't2_ann')).not.toBeNull();
+    expect(await store.leaderboard(ISLAND, 10)).toHaveLength(1);
+    expect(await store.recentRoutes(ISLAND, 10)).toHaveLength(1);
+    expect((await store.landings(ISLAND))[16]).toBe(1);
+    expect(await store.getWinner(ISLAND)).not.toBeNull();
+    expect(await store.getStats('t2_ann')).toEqual(stats);
+    expect(await store.hasCommented(ISLAND, 't2_ann')).toBe(true);
+    expect(await store.getCommentUrl(ISLAND, 't2_ann')).toBe('https://reddit.test/c1');
+  });
+
+  it('forgets everything about a player after 31 days', async () => {
+    later(31);
+    expect(await store.getRun(ISLAND, 't2_ann', false)).toBeNull();
+    expect(await store.getRoute(ISLAND, 't2_ann')).toBeNull();
+    expect(await store.routeCount(ISLAND)).toBe(0);
+    expect(await store.leaderboard(ISLAND, 10)).toEqual([]);
+    expect(await store.recentRoutes(ISLAND, 10)).toEqual([]);
+    expect((await store.landings(ISLAND)).every(count => count === 0)).toBe(true);
+    expect(await store.getWinner(ISLAND)).toBeNull();
+    expect(await store.getStats('t2_ann')).toEqual({ streak: 0, lastPlayedOn: null, runs: 0, wins: 0 });
+    expect(await store.hasCommented(ISLAND, 't2_ann')).toBe(false);
+    expect(await store.getCommentUrl(ISLAND, 't2_ann')).toBeNull();
+  });
+
+  it('keeps what is not about a player', async () => {
+    later(400);
+    expect((await store.pinIslandRules(ISLAND, { twist: 'none', config: {} as never })).twist).toBe('fog');
+    expect(await store.getPostIsland('t3_post')).toBe(ISLAND);
+    expect(await store.getIslandPost(ISLAND)).toBe('t3_post');
+    expect(await store.getPostThread('t3_post')).toBe('t1_thread');
+    expect(await store.pinFirstIsland('2027-01-01')).toBe(ISLAND);
+  });
+
+  it('counts the 30 days from the last write, and a refused write does not count', async () => {
+    later(20);
+    expect(await store.saveRun(run({ choices: [16] }), 0)).toBe(true);
+    expect(await store.claimComment(ISLAND, 't2_ann')).toBe(false);
+    expect(await store.setWinner(ISLAND, route('t2_bob'))).toBe(false);
+    later(15);
+    expect((await store.getRun(ISLAND, 't2_ann', false))?.choices).toEqual([16]);
+    expect(await store.hasCommented(ISLAND, 't2_ann')).toBe(false);
+    expect(await store.getWinner(ISLAND)).toBeNull();
+  });
+
+  it('lets an island be played afresh once its data has gone', async () => {
+    later(31);
+    expect(await store.createRun(run({ startedAt: now }))).toBe(true);
+    expect(await store.addRoute(ISLAND, route('t2_ann', { finishedAt: now }))).toBe(true);
+    expect(await store.routeCount(ISLAND)).toBe(1);
+    expect(await store.claimComment(ISLAND, 't2_ann')).toBe(true);
   });
 });

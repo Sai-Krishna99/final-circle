@@ -6,7 +6,8 @@ export interface RedisTx {
   multi(): Promise<void>;
   exec(): Promise<unknown[]>;
   unwatch(): Promise<unknown>;
-  set(key: string, value: string): Promise<unknown>;
+  set(key: string, value: string, options?: { expiration?: Date }): Promise<unknown>;
+  expire(key: string, seconds: number): Promise<unknown>;
   hSet(key: string, fieldValues: Record<string, string>): Promise<unknown>;
   hIncrBy(key: string, field: string, value: number): Promise<unknown>;
   zAdd(key: string, ...members: { member: string; score: number }[]): Promise<unknown>;
@@ -16,7 +17,8 @@ export interface RedisTx {
 export interface RedisLike {
   get(key: string): Promise<string | undefined>;
   /** With `nx`, returns "OK" if it wrote and "" if the key already existed. */
-  set(key: string, value: string, options?: { nx?: boolean }): Promise<string>;
+  set(key: string, value: string, options?: { nx?: boolean; expiration?: Date }): Promise<string>;
+  expire(key: string, seconds: number): Promise<unknown>;
   del(...keys: string[]): Promise<void>;
   hGet(key: string, field: string): Promise<string | undefined>;
   hMGet(key: string, fields: string[]): Promise<(string | null)[]>;
@@ -25,6 +27,13 @@ export interface RedisLike {
   zRange(key: string, start: number, stop: number, options: { by: 'rank'; reverse?: boolean }): Promise<{ member: string; score: number }[]>;
   watch(...keys: string[]): Promise<RedisTx>;
 }
+
+/**
+ * How long anything about a player is kept after it was last written: runs, routes, leaderboards,
+ * stats and comment records. Reddit asks apps not to hold user data longer, and expiry is also how a
+ * deleted account's id leaves the store, since apps are not told about deletions.
+ */
+export const RETENTION_SECONDS = 30 * 24 * 60 * 60;
 
 const EMPTY_STATS: PlayerStats = { streak: 0, lastPlayedOn: null, runs: 0, wins: 0 };
 
@@ -71,7 +80,15 @@ async function commit(tx: RedisTx): Promise<boolean> {
 
 /** The game's storage on Reddit's Redis. */
 export class RedisStore implements GameStore {
-  constructor(private readonly redis: RedisLike) {}
+  constructor(
+    private readonly redis: RedisLike,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /** The moment a key written now must be gone by. A plain `set` would clear a key's expiry, so every write of player data passes this. */
+  private kept(): { expiration: Date } {
+    return { expiration: new Date(this.now() + RETENTION_SECONDS * 1000) };
+  }
 
   async getRun(islandId: string, userId: string, practice: boolean): Promise<RunRecord | null> {
     return parse<RunRecord>(await this.redis.get(keys.run(islandId, userId, practice)));
@@ -79,7 +96,7 @@ export class RedisStore implements GameStore {
 
   async createRun(run: RunRecord): Promise<boolean> {
     const key = keys.run(run.islandId, run.userId, run.practice);
-    if ((await this.redis.set(key, JSON.stringify(run), { nx: true })) === 'OK') return true;
+    if ((await this.redis.set(key, JSON.stringify(run), { nx: true, ...this.kept() })) === 'OK') return true;
     const tx = await this.redis.watch(key);
     const stored = parse<RunRecord>(await this.redis.get(key));
     if (!stored || !(stored.practice && stored.finished)) {
@@ -87,7 +104,7 @@ export class RedisStore implements GameStore {
       return false;
     }
     await tx.multi();
-    await tx.set(key, JSON.stringify(run));
+    await tx.set(key, JSON.stringify(run), this.kept());
     return commit(tx);
   }
 
@@ -100,7 +117,7 @@ export class RedisStore implements GameStore {
       return false;
     }
     await tx.multi();
-    await tx.set(key, JSON.stringify(run));
+    await tx.set(key, JSON.stringify(run), this.kept());
     return commit(tx);
   }
 
@@ -112,12 +129,14 @@ export class RedisStore implements GameStore {
       return false;
     }
     await tx.multi();
-    await tx.set(gate, '1');
+    await tx.set(gate, '1', this.kept());
     await tx.hSet(keys.routes(islandId), { [route.userId]: JSON.stringify(route) });
     await tx.zAdd(keys.recent(islandId), { member: route.userId, score: route.finishedAt });
     await tx.zAdd(keys.board(islandId), { member: boardMember(route), score: boardScore(route) });
     const landing = route.route[0];
     if (landing !== undefined) await tx.hIncrBy(keys.landings(islandId), String(landing), 1);
+    // The island's shared records live 30 days past the last run recorded on it.
+    for (const key of [keys.routes(islandId), keys.recent(islandId), keys.board(islandId), keys.landings(islandId)]) await tx.expire(key, RETENTION_SECONDS);
     return commit(tx);
   }
 
@@ -155,7 +174,7 @@ export class RedisStore implements GameStore {
   }
 
   async saveStats(userId: string, stats: PlayerStats): Promise<void> {
-    await this.redis.set(keys.stats(userId), JSON.stringify(stats));
+    await this.redis.set(keys.stats(userId), JSON.stringify(stats), this.kept());
   }
 
   async getWinner(islandId: string): Promise<RouteRecord | null> {
@@ -163,7 +182,7 @@ export class RedisStore implements GameStore {
   }
 
   async setWinner(islandId: string, winner: RouteRecord): Promise<boolean> {
-    return (await this.redis.set(keys.winner(islandId), JSON.stringify(winner), { nx: true })) === 'OK';
+    return (await this.redis.set(keys.winner(islandId), JSON.stringify(winner), { nx: true, ...this.kept() })) === 'OK';
   }
 
   async pinIslandRules(islandId: string, rules: IslandRules): Promise<IslandRules> {
@@ -193,7 +212,7 @@ export class RedisStore implements GameStore {
   }
 
   async claimComment(islandId: string, userId: string): Promise<boolean> {
-    return (await this.redis.set(keys.commented(islandId, userId), 'claimed', { nx: true })) === 'OK';
+    return (await this.redis.set(keys.commented(islandId, userId), 'claimed', { nx: true, ...this.kept() })) === 'OK';
   }
 
   async releaseComment(islandId: string, userId: string): Promise<void> {
@@ -205,7 +224,7 @@ export class RedisStore implements GameStore {
   }
 
   async setCommentUrl(islandId: string, userId: string, url: string): Promise<void> {
-    await this.redis.set(keys.commentUrl(islandId, userId), url);
+    await this.redis.set(keys.commentUrl(islandId, userId), url, this.kept());
   }
 
   async getCommentUrl(islandId: string, userId: string): Promise<string | null> {

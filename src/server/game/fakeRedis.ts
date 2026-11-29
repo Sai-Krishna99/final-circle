@@ -5,9 +5,33 @@ type Member = { member: string; score: number };
 /**
  * An in-memory RedisLike for tests. It behaves the way Reddit's Redis was measured to on 2026-11-28:
  * `set nx` returns "OK" or "", missing keys read as undefined, and a transaction throws
- * "redis: transaction failed" if a watched key changed after `watch`.
+ * "redis: transaction failed" if a watched key changed after `watch`. Expiry follows Redis: a key
+ * past its time reads as missing, and a plain `set` clears any expiry the key had.
  */
 export class FakeRedis implements RedisLike {
+  private readonly expiries = new Map<string, number>();
+
+  constructor(private readonly now: () => number = Date.now) {}
+
+  /** Drops the key if its time has passed. Called before anything reads or writes it. */
+  private live(key: string): void {
+    const expiry = this.expiries.get(key);
+    if (expiry === undefined || expiry > this.now()) return;
+    this.expiries.delete(key);
+    this.strings.delete(key);
+    this.hashes.delete(key);
+    this.sortedSets.delete(key);
+  }
+
+  private holds(key: string): boolean {
+    return this.strings.has(key) || this.hashes.has(key) || this.sortedSets.has(key);
+  }
+
+  private setExpiry(key: string, seconds: number): void {
+    this.live(key);
+    if (this.holds(key)) this.expiries.set(key, this.now() + seconds * 1000);
+  }
+
   private readonly strings = new Map<string, string>();
   private readonly hashes = new Map<string, Map<string, string>>();
   private readonly sortedSets = new Map<string, Map<string, number>>();
@@ -22,6 +46,7 @@ export class FakeRedis implements RedisLike {
   }
 
   private hash(key: string): Map<string, string> {
+    this.live(key);
     const existing = this.hashes.get(key);
     if (existing) return existing;
     const created = new Map<string, string>();
@@ -29,8 +54,12 @@ export class FakeRedis implements RedisLike {
     return created;
   }
 
-  private writeString(key: string, value: string): string {
+  private writeString(key: string, value: string, options?: { nx?: boolean; expiration?: Date }): string {
+    this.live(key);
+    if (options?.nx && this.strings.has(key)) return '';
     this.strings.set(key, value);
+    if (options?.expiration) this.expiries.set(key, options.expiration.getTime());
+    else this.expiries.delete(key);
     this.touch(key);
     return 'OK';
   }
@@ -55,6 +84,7 @@ export class FakeRedis implements RedisLike {
   }
 
   private addMembers(key: string, members: Member[]): number {
+    this.live(key);
     const set = this.sortedSets.get(key) ?? new Map<string, number>();
     let added = 0;
     for (const { member, score } of members) {
@@ -67,12 +97,16 @@ export class FakeRedis implements RedisLike {
   }
 
   async get(key: string): Promise<string | undefined> {
+    this.live(key);
     return this.strings.get(key);
   }
 
-  async set(key: string, value: string, options?: { nx?: boolean }): Promise<string> {
-    if (options?.nx && this.strings.has(key)) return '';
-    return this.writeString(key, value);
+  async set(key: string, value: string, options?: { nx?: boolean; expiration?: Date }): Promise<string> {
+    return this.writeString(key, value, options);
+  }
+
+  async expire(key: string, seconds: number): Promise<void> {
+    this.setExpiry(key, seconds);
   }
 
   async del(...keys: string[]): Promise<void> {
@@ -80,27 +114,33 @@ export class FakeRedis implements RedisLike {
       this.strings.delete(key);
       this.hashes.delete(key);
       this.sortedSets.delete(key);
+      this.expiries.delete(key);
       this.touch(key);
     }
   }
 
   async hGet(key: string, field: string): Promise<string | undefined> {
+    this.live(key);
     return this.hashes.get(key)?.get(field);
   }
 
   async hMGet(key: string, fields: string[]): Promise<(string | null)[]> {
+    this.live(key);
     return fields.map(field => this.hashes.get(key)?.get(field) ?? null);
   }
 
   async hGetAll(key: string): Promise<Record<string, string>> {
+    this.live(key);
     return Object.fromEntries(this.hashes.get(key) ?? []);
   }
 
   async hLen(key: string): Promise<number> {
+    this.live(key);
     return this.hashes.get(key)?.size ?? 0;
   }
 
   async zRange(key: string, start: number, stop: number, options: { by: 'rank'; reverse?: boolean }): Promise<Member[]> {
+    this.live(key);
     const ordered = [...(this.sortedSets.get(key) ?? [])]
       .map(([member, score]) => ({ member, score }))
       .sort((a, b) => a.score - b.score || (a.member < b.member ? -1 : a.member > b.member ? 1 : 0));
@@ -130,7 +170,8 @@ export class FakeRedis implements RedisLike {
       unwatch: async () => {
         watched = new Map();
       },
-      set: (key, value) => enqueue(() => this.writeString(key, value)),
+      set: (key, value, options) => enqueue(() => this.writeString(key, value, options)),
+      expire: (key, seconds) => enqueue(() => this.setExpiry(key, seconds)),
       hSet: (key, fieldValues) => enqueue(() => this.writeHash(key, fieldValues)),
       hIncrBy: (key, field, value) => enqueue(() => this.incrementHash(key, field, value)),
       zAdd: (key, ...members) => enqueue(() => this.addMembers(key, members)),
