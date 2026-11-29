@@ -345,3 +345,48 @@ describe('coaching', () => {
     expect((await service.open(session('ann'), DAY1, true)).coach).toBe(false);
   });
 });
+
+describe('the winner\'s route', () => {
+  const routeOf = async (name: string, seat: number, practice = false) => {
+    const run = (await store.getRun(DAY1, `t2_${name}`, practice))!;
+    const states = replay(run, dailyIsland(keyed, DAY1), keyed).states.slice(1);
+    return states.map(state => ({ cell: state.position[seat], gear: state.gear[seat] }));
+  };
+
+  it('is not sent before the run is finished', async () => {
+    const opened = await service.open(session('ann'), DAY1);
+    expect(opened.winner).toBeNull();
+    expect((await service.move(session('ann'), DAY1, 0, far)).winner).toBeNull();
+  });
+
+  it('gives the squares and gear of the first other winner, round by round', async () => {
+    const snapshot = await playOut(service, session('ann'), DAY1, reckless);
+    const seat = snapshot.outcome!.winners.find(winner => winner !== 0)!;
+    expect(seat).toBe(Math.min(...snapshot.outcome!.winners.filter(winner => winner !== 0)));
+    expect(snapshot.winner).toEqual({ seat, stops: await routeOf('ann', seat) });
+    expect(snapshot.winner!.stops).toHaveLength(5);
+    expect(snapshot.winner!.stops[4]!.cell).toBe(last);
+    expect((await service.open(session('ann'), DAY1)).winner).toEqual(snapshot.winner);
+  });
+
+  it('is left out when the player is the only winner', async () => {
+    await playOut(service, session('ann'), DAY1, reckless);
+    const run = (await store.getRun(DAY1, 't2_ann', false))!;
+    await store.saveRun({ ...run, outcome: { ...run.outcome!, place: 1, shared: false, winners: [0] } }, run.choices.length);
+    expect((await service.open(session('ann'), DAY1)).winner).toBeNull();
+  });
+
+  it('shows another winner when first place is shared', async () => {
+    await playOut(service, session('ann'), DAY1, reckless);
+    const run = (await store.getRun(DAY1, 't2_ann', false))!;
+    await store.saveRun({ ...run, outcome: { ...run.outcome!, place: 1, shared: true, winners: [0, 7, 3] } }, run.choices.length);
+    expect((await service.open(session('ann'), DAY1)).winner!.seat).toBe(3);
+  });
+
+  it('is sent for a finished practice run too', async () => {
+    await playOut(service, session('ann'), DAY1);
+    const practice = await playOut(service, session('ann', during(DAY1, 2)), DAY1, reckless, true);
+    const seat = practice.outcome!.winners.find(winner => winner !== 0)!;
+    expect(practice.winner).toEqual({ seat, stops: await routeOf('ann', seat, true) });
+  });
+});

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ResultsView, RunSnapshot, StartCard } from '../shared/protocol';
 import { centre } from './boardModel';
 import { GameScreen } from './components/GameScreen';
+import { ResultReview } from './components/ResultReview';
 import { ResultScreen } from './components/ResultScreen';
 import { RoundCard } from './components/RoundCard';
 import { StartCardView } from './components/StartCardView';
@@ -111,10 +112,39 @@ describe('result screen', () => {
 
   it('draws the route, and offers the landing map once it is known', () => {
     const markup = screen(finished, results);
-    expect(markup).toContain('Your route');
-    expect(markup).toContain('Where everyone landed');
+    expect(markup).toContain('aria-label="Your route"');
+    expect(markup).toContain('aria-label="Where everyone landed"');
     expect(count(markup, 'class="fc-stop')).toBeGreaterThan(0);
     expect(screen(finished, { ...results, landings: null })).not.toContain('Where everyone landed');
+  });
+
+  it('offers the winner\'s route only when someone else won', () => {
+    const stops = [10, 11, 18, 17, finished.board.lastSquare].map((cell, round) => ({ cell, gear: round * 2 }));
+    const beaten = { ...finished, winner: { seat: 1, stops } };
+    expect(screen(finished, results)).not.toContain('Winner&#x27;s route');
+    const markup = screen(beaten, results);
+    expect(markup).toContain('aria-label="Your route"');
+    expect(markup).toContain('aria-label="Winner&#x27;s route"');
+    expect(markup).toContain('aria-label="Where everyone landed"');
+    expect(count(markup, 'class="fc-seg-item')).toBe(3);
+  });
+
+  it('shows no switch when the route is the only view', () => {
+    expect(screen(finished, { ...results, landings: null })).not.toContain('fc-seg');
+    expect(screen(finished, null)).not.toContain('fc-seg');
+  });
+
+  it('draws the winner\'s stops in ink and names the winner', () => {
+    const stops = [10, 11, 18, 17, finished.board.lastSquare].map((cell, round) => ({ cell, gear: round * 2 }));
+    const beaten = { ...finished, winner: { seat: 1, stops } };
+    const markup = renderToStaticMarkup(<ResultReview snapshot={beaten} landings={results.landings} view="winner" onView={noop} />);
+    expect(count(markup, 'class="fc-stop rival"')).toBe(5);
+    expect(count(markup, 'class="fc-leg rival"')).toBeGreaterThanOrEqual(3);
+    expect(markup).toContain('ann won with 8 gear.');
+    expect(markup).toContain('8 gear');
+    const landed = renderToStaticMarkup(<ResultReview snapshot={beaten} landings={results.landings} view="landings" onView={noop} />);
+    expect(landed).toContain('busiest');
+    expect(landed).not.toContain('fc-stop');
   });
 
   it('lists the leaderboard with the player marked, the streak and the next island', () => {
@@ -130,7 +160,7 @@ describe('result screen', () => {
   it('still shows the result when the leaderboard could not be loaded', () => {
     const markup = screen(finished, null);
     expect(markup).toContain('2nd');
-    expect(markup).toContain('Your route');
+    expect(count(markup, 'class="fc-stop')).toBeGreaterThan(0);
     expect(markup).not.toContain('played');
   });
 

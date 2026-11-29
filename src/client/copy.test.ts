@@ -3,7 +3,7 @@ import { newMatch } from '../shared/engine/match';
 import { flatIsland, smallConfig } from '../shared/engine/testing';
 import type { BoardRow, RunOutcome, RunSnapshot, SeatName, StartCard } from '../shared/protocol';
 import { boardView, type RosterEntry, type RoundView } from '../shared/view';
-import { actionLabel, briefing, coachLine, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, playLabel, roundLabel, routeSteps, squareIntel, whyLine } from './copy';
+import { actionLabel, briefing, coachLine, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, playLabel, roundLabel, routeSteps, squareIntel, whyLine, winnerLine, winnerSteps } from './copy';
 
 const seats: SeatName[] = [
   { name: 'you', house: false },
@@ -166,6 +166,7 @@ describe('result explanations', () => {
     board,
     rounds,
     outcome: outcome(result),
+    winner: null,
   });
   const quiet = view([entry(0, 2, { gained: 1 })], { round: 3, cell: 17 });
 
@@ -222,6 +223,23 @@ describe('result explanations', () => {
       { tag: 'L', where: 'C5', what: '+2 gear' },
       { tag: '2', where: 'C4', what: 'out' },
     ]);
+  });
+
+  it('walks through the winner\'s route, stop by stop', () => {
+    const stops = [{ cell: 2, gear: 2 }, { cell: 10, gear: 5 }, { cell: 17, gear: 5 }, { cell: 17, gear: 10 }, { cell: 24, gear: 11 }];
+    const beaten = { ...snap([quiet], { place: 3, winners: [2] }), winner: { seat: 2, stops } };
+    expect(winnerLine(beaten)).toBe('House Heron won with 11 gear.');
+    expect(winnerSteps(beaten)).toEqual([
+      { tag: 'L', where: 'C1', what: '2 gear' },
+      { tag: '1', where: 'D2', what: '5 gear' },
+      { tag: '2', where: 'D3', what: '5 gear' },
+      { tag: '3', where: 'D3', what: '10 gear' },
+      { tag: '▲', where: 'D4', what: '11 gear' },
+    ]);
+    const joint = { ...snap([quiet], { place: 1, shared: true, winners: [0, 1] }), winner: { seat: 1, stops } };
+    expect(winnerLine(joint)).toBe('ann shared first place with 11 gear.');
+    expect(winnerLine(snap([quiet], { place: 1, winners: [0] }))).toBeNull();
+    expect(winnerSteps(snap([quiet], { place: 1, winners: [0] }))).toEqual([]);
   });
 
   it('falls back to the heart you lost, then to a practice run', () => {

@@ -764,21 +764,39 @@ body {
   flex-direction: column;
   gap: 6px;
 }
-.fc-toggle {
-  appearance: none;
-  min-height: 34px;
-  padding: 4px 8px;
+/* One row of views for the small map. The winner's route is drawn in ink, the player's in their colour. */
+.fc-seg {
+  display: flex;
   border: 1.5px solid var(--ink);
   border-radius: 3px;
+  overflow: hidden;
+}
+.fc-seg-item {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 2px;
+  border: 0;
+  border-left: 1.5px solid var(--ink);
   background: transparent;
   color: var(--ink);
-  font: 600 12px/1.1 var(--label);
-  letter-spacing: 0.06em;
+  font: 600 12px/1 var(--label);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  text-align: left;
   cursor: pointer;
 }
-.fc-toggle.on {
+.fc-seg-item:first-child {
+  border-left: 0;
+}
+.fc-seg-item.on {
+  background: var(--ink);
+  color: var(--ground);
+}
+.fc-leg.rival {
+  border-top-color: var(--ink);
+}
+.fc-stop.rival {
   background: var(--ink);
   color: var(--ground);
 }

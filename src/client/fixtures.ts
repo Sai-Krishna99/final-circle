@@ -42,6 +42,7 @@ export function runAfter(rounds: number, overrides: Partial<RunSnapshot> = {}, r
     board: boardView(state, 0),
     rounds: views,
     outcome: null,
+    winner: null,
     ...overrides,
   };
 }

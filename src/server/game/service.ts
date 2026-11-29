@@ -2,7 +2,7 @@ import { ROUNDS } from '../../shared/engine/config';
 import type { Cell } from '../../shared/engine/grid';
 import type { MatchState } from '../../shared/engine/match';
 import { standings } from '../../shared/engine/standings';
-import type { BoardRow, IslandSummary, ResultsView, RunOutcome, RunSnapshot, SeatName, StartCard } from '../../shared/protocol';
+import type { BoardRow, IslandSummary, ResultsView, RunOutcome, RunSnapshot, SeatName, StartCard, WinnerRoute } from '../../shared/protocol';
 import { boardView, roundView } from '../../shared/view';
 import { closesAt, dailyIsland, dailyRules, islandIdAt, keyedWith, opensAt, previousIslandId, type DailyIsland, type Keyed } from './daily';
 import { buildSeats } from './lobby';
@@ -70,8 +70,17 @@ function outcomeOf(final: MatchState): RunOutcome {
   };
 }
 
+/** The path of the first other player who finished first. Null if the match is not over or the player won alone. */
+function winnerOf(outcome: RunOutcome | null, played: Replay): WinnerRoute | null {
+  const others = (outcome?.winners ?? []).filter(seat => seat !== 0);
+  if (others.length === 0) return null;
+  const seat = Math.min(...others);
+  return { seat, stops: played.states.slice(1).map(state => ({ cell: state.position[seat] as Cell, gear: state.gear[seat] as number })) };
+}
+
 function snapshotOf(run: RunRecord, daily: DailyIsland, played: Replay, coach: boolean): RunSnapshot {
   const final = played.states.at(-1) as MatchState;
+  const outcome = run.outcome ?? (final.round >= ROUNDS ? outcomeOf(final) : null);
   return {
     island: summaryOf(daily),
     practice: run.practice,
@@ -79,7 +88,8 @@ function snapshotOf(run: RunRecord, daily: DailyIsland, played: Replay, coach: b
     seats: run.seats.map(seat => seatName(seat, run)),
     board: boardView(final, 0),
     rounds: played.results.map(result => roundView(result, 0)),
-    outcome: run.outcome ?? (final.round >= ROUNDS ? outcomeOf(final) : null),
+    outcome,
+    winner: winnerOf(outcome, played),
   };
 }
 

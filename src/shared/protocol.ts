@@ -30,6 +30,14 @@ export interface RunOutcome {
   winners: number[];
 }
 
+/** The path of the player who won the match, shown once the run is over. */
+export interface WinnerRoute {
+  /** Index into `seats`. Never 0. */
+  seat: number;
+  /** One per round, oldest first: the square stood on and the gear held after that round. */
+  stops: { cell: Cell; gear: number }[];
+}
+
 /** Everything a player may see of their run. */
 export interface RunSnapshot {
   island: IslandSummary;
@@ -43,6 +51,8 @@ export interface RunSnapshot {
   rounds: RoundView[];
   /** Null until the match is finished. */
   outcome: RunOutcome | null;
+  /** Another player who finished first. Null until the match is finished, and when the player won alone. */
+  winner: WinnerRoute | null;
 }
 
 /** One line of a leaderboard. */

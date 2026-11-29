@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { configFor } from '../../shared/engine/config';
-import { cellLabel, type Cell } from '../../shared/engine/grid';
 import type { ResultsView, RunSnapshot } from '../../shared/protocol';
 import { TWIST_INFO } from '../../shared/twists';
-import { bearing, centre, sideBySide } from '../boardModel';
-import { leaderLine, nextIslandIn, nextTimeLine, ordinal, routeSteps, whyLine } from '../copy';
-import { IslandMap } from './IslandMap';
-import { Heart, TrigPoint } from './icons';
+import { leaderLine, nextIslandIn, nextTimeLine, ordinal, whyLine } from '../copy';
+import { ResultReview, type ReviewView } from './ResultReview';
+import { Heart } from './icons';
 
 type ResultScreenProps = {
   snapshot: RunSnapshot;
@@ -19,20 +17,13 @@ type ResultScreenProps = {
 };
 
 const TOP = 5;
-const at = (cell: Cell) => ({ left: `${centre(cell).x}%`, top: `${centre(cell).y}%` });
 
 /** The end of a run: where the player finished, why, the route they took, and how the day stands. */
 export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice }: ResultScreenProps) => {
-  const [view, setView] = useState<'route' | 'landings'>('route');
-  const { outcome, island, board, rounds, seats } = snapshot;
+  const [view, setView] = useState<ReviewView>('route');
+  const { outcome, island, seats } = snapshot;
   if (!outcome) return null;
 
-  const stops = rounds.flatMap((round) => (round.cell === null ? [] : [{ round: round.round, cell: round.cell }]));
-  const steps = routeSteps(snapshot);
-  const nudges = sideBySide(stops.map((stop) => stop.cell));
-  const landings = results?.landings ?? null;
-  const showLandings = view === 'landings' && landings !== null;
-  const busiest = landings ? landings.reduce((best, total, cell) => (total > (landings[best] ?? 0) ? cell : best), 0) : 0;
   const fullHearts = Math.max(configFor(island.twist).hearts, outcome.hearts);
   const me = seats[0]?.name;
   const rank = results?.yours?.rank ?? null;
@@ -86,60 +77,7 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice }
         </p>
       </section>
 
-      <section className="fc-review">
-        <IslandMap seed={island.id} summit={board.lastSquare}>
-          <span className="fc-summit" style={at(board.lastSquare)}>
-            <TrigPoint />
-          </span>
-          {showLandings
-            ? landings.map((total, cell) =>
-                total > 0 ? (
-                  <span key={cell} className={cell === stops[0]?.cell ? 'fc-landed mine' : 'fc-landed'} style={at(cell)}>
-                    {total}
-                  </span>
-                ) : null,
-              )
-            : stops.map((stop, index) => {
-                const next = stops[index + 1];
-                const leg = next ? bearing(stop.cell, next.cell) : null;
-                return leg ? <span key={`leg-${stop.round}`} className="fc-leg" style={{ ...at(stop.cell), width: `${leg.length}%`, transform: `rotate(${leg.angle}deg)` }} /> : null;
-              })}
-          {showLandings
-            ? null
-            : stops.map((stop, index) => (
-                <span key={`stop-${stop.round}`} className="fc-stop" style={{ ...at(stop.cell), transform: `translateX(${nudges[index] ?? 0}px)` }}>
-                  {steps[index]?.tag}
-                </span>
-              ))}
-        </IslandMap>
-        <div className="fc-aside">
-          <button type="button" className={view === 'route' ? 'fc-toggle on' : 'fc-toggle'} aria-pressed={view === 'route'} onClick={() => setView('route')}>
-            Your route
-          </button>
-          {landings ? (
-            <button type="button" className={showLandings ? 'fc-toggle on' : 'fc-toggle'} aria-pressed={showLandings} onClick={() => setView('landings')}>
-              Where everyone landed
-            </button>
-          ) : null}
-          <ul className="fc-steps">
-            {showLandings ? (
-              <li>
-                <b>{cellLabel(busiest)}</b>
-                <span>busiest: {landings[busiest]} landed</span>
-              </li>
-            ) : (
-              steps.map((step) => (
-                <li key={step.tag}>
-                  <b>
-                    {step.tag} {step.where}
-                  </b>
-                  <span>{step.what}</span>
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      </section>
+      <ResultReview snapshot={snapshot} landings={results?.landings ?? null} view={view} onView={setView} />
 
       {results ? (
         <section className="fc-board-list">
