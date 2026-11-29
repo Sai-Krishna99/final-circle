@@ -70,8 +70,8 @@ describe('result screen', () => {
     stats: { streak: 3, runs: 3, wins: 0 },
   };
   const now = Date.parse('2026-12-04T17:48:00Z');
-  const screen = (snapshot: RunSnapshot, loaded: ResultsView | null): string =>
-    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} now={now} onPractice={noop} />);
+  const screen = (snapshot: RunSnapshot, loaded: ResultsView | null, error: string | null = null): string =>
+    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} onPractice={noop} />);
 
   it('gives the place, the reason and something to try', () => {
     const markup = screen(finished, results);
@@ -105,6 +105,10 @@ describe('result screen', () => {
     expect(markup).toContain('2nd');
     expect(markup).toContain('Your route');
     expect(markup).not.toContain('played');
+  });
+
+  it('says so when a practice run could not be started', () => {
+    expect(screen(finished, results, 'Something went wrong. Try again.')).toContain('Something went wrong. Try again.');
   });
 
   it('labels a practice run and offers another', () => {

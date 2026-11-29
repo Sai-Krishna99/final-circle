@@ -150,7 +150,8 @@ export function whyLine(snapshot: RunSnapshot): string {
   const fatal = rounds.find(view => mine(view)?.out);
   if (fatal) {
     const rival = strongestRival(fatal, seats);
-    return `You went out on ${roundLabel(fatal.round)}: ${rival.name} had ${rival.gear} gear to your ${mine(fatal)?.gearBefore ?? 0}.`;
+    const when = fatal.round === 0 ? 'landing' : fatal.round === LAST_ROUND ? 'the last square' : roundLabel(fatal.round);
+    return `You went out on ${when}: ${rival.name} had ${rival.gear} gear to your ${mine(fatal)?.gearBefore ?? 0}.`;
   }
 
   const rivals = outcome.winners.filter(seat => seat !== 0);

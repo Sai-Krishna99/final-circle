@@ -75,7 +75,7 @@ export const App = () => {
   }
 
   if (snapshot.board.finished) {
-    return <ResultScreen snapshot={snapshot} results={results} busy={busy} now={seenAt} onPractice={() => void show(() => getRun(true), true)} />;
+    return <ResultScreen snapshot={snapshot} results={results} busy={busy} error={error} now={seenAt} onPractice={() => void show(() => getRun(true), true)} />;
   }
 
   return (

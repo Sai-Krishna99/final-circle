@@ -189,6 +189,10 @@ describe('result explanations', () => {
   it('names the round and the player that put you out', () => {
     const fatal = view([entry(1, 6, { gained: 2 }), entry(0, 2, { hurt: true, out: true })], { round: 2, cell: 23 });
     expect(whyLine(snap([fatal], { place: 20 }))).toBe('You went out on Move 2: ann had 6 gear to your 2.');
+    const atTheEnd = view([entry(2, 10), entry(0, 0, { hurt: true, out: true })], { round: 4, cell: 24 });
+    expect(whyLine(snap([atTheEnd], { place: 12 }))).toBe('You went out on the last square: House Heron had 10 gear to your 0.');
+    const atTheStart = view([entry(1, 0), entry(3, 0), entry(0, 0, { hurt: true, out: true })], { round: 0, cell: 24 });
+    expect(whyLine(snap([atTheStart], { place: 24 }))).toBe('You went out on landing: 2 players had 0 gear to your 0.');
   });
 
   it('explains a heart lost on the last square', () => {

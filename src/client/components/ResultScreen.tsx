@@ -13,6 +13,7 @@ type ResultScreenProps = {
   /** Null when the leaderboard could not be loaded. The result is shown regardless. */
   results: ResultsView | null;
   busy: boolean;
+  error: string | null;
   now: number;
   onPractice: () => void;
 };
@@ -21,7 +22,7 @@ const TOP = 5;
 const at = (cell: Cell) => ({ left: `${centre(cell).x}%`, top: `${centre(cell).y}%` });
 
 /** The end of a run: where the player finished, why, the route they took, and how the day stands. */
-export const ResultScreen = ({ snapshot, results, busy, now, onPractice }: ResultScreenProps) => {
+export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice }: ResultScreenProps) => {
   const [view, setView] = useState<'route' | 'landings'>('route');
   const { outcome, island, board, rounds, seats } = snapshot;
   if (!outcome) return null;
@@ -162,9 +163,10 @@ export const ResultScreen = ({ snapshot, results, busy, now, onPractice }: Resul
         </section>
       ) : null}
 
+      {error ? <p className="fc-error">{error}</p> : null}
       <footer className="fc-foot">
         <button type="button" className="fc-btn2" disabled={busy} onClick={onPractice}>
-          {snapshot.practice ? 'Practise again' : 'Practise this island'}
+          {busy ? 'Working…' : snapshot.practice ? 'Practise again' : 'Practise this island'}
         </button>
         <span className="fc-small">
           {results && results.stats.streak > 1 ? `Streak: ${results.stats.streak} days. ` : ''}

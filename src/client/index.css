@@ -844,14 +844,15 @@ body {
   min-height: 96px;
   overflow: hidden;
   outline: 1.5px solid var(--ink);
-  container-type: inline-size;
+  container-type: size;
 }
+/* The sheet always covers the frame, with the last square a little right of centre. */
 .fc-hero .fc-map {
-  --side: 100cqw;
+  --side: calc(max(100cqw, 100cqh) * 1.25);
   position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-42%);
+  left: 56%;
+  top: 46%;
+  transform: translate(-62%, -42%);
   outline: 0;
 }
 .fc-plate {
