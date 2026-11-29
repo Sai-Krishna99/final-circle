@@ -1,7 +1,8 @@
 import { LAST_ROUND } from '../shared/engine/config';
-import { cellLabel, type Cell } from '../shared/engine/grid';
-import type { RunOutcome, SeatName } from '../shared/protocol';
+import { cellLabel, distance, type Cell } from '../shared/engine/grid';
+import type { BoardRow, RunOutcome, RunSnapshot, SeatName, StartCard } from '../shared/protocol';
 import type { BoardView, RoundView } from '../shared/view';
+import { othersAt } from './boardModel';
 
 /** Every sentence the screen shows about a match. Pure, so it is tested without a browser. */
 
@@ -91,4 +92,125 @@ export function outcomeLine(outcome: RunOutcome, seats: readonly SeatName[]): st
   const place = `${outcome.shared ? 'Joint ' : ''}${ordinal(outcome.place)} of ${outcome.players} with ${outcome.gear} gear.`;
   const winner = rivals.length > 1 ? `${first} and ${others(rivals.length - 1)} shared the win.` : `${first} won.`;
   return `${place} ${winner}`;
+}
+
+const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/** What the player should know before choosing, when no square is selected. */
+export function briefing(board: BoardView): string[] {
+  if (board.finished) return [];
+  if (board.round === LAST_ROUND) return ['Everyone still standing meets on the last square.', 'The most gear there wins.'];
+  const next = board.crates.filter(crate => crate.round === board.round + 1).map(crate => `Next crate: +${crate.gear} on ${cellLabel(crate.cell)}.`);
+  if (board.round === 0) return ['Pick any square to land on.', ...next, 'Everyone ends on the last square, marked with a triangle.'];
+  const now = board.crates.filter(crate => crate.round === board.round).map(crate => `A +${crate.gear} crate lands on ${cellLabel(crate.cell)} this move.`);
+  return [...now, ...next, `The storm closes to ${plural(board.zone, 'square')} from the last square.`];
+}
+
+/** What the player can know about a square before committing to it. */
+export function squareIntel(board: BoardView, cell: Cell): { title: string; gear: string; crowd: string } {
+  const square = board.squares[cell];
+  const ground = square?.ground ?? 0;
+  const last = cell === board.lastSquare;
+  const here = board.round > 0 && board.you.standing && board.you.position === cell;
+  const title = `${cellLabel(cell)}${last ? ' · the last square' : here ? ' · where you are' : ''}`;
+
+  const crate = board.crates.filter(landing => landing.cell === cell && landing.round === board.round).reduce((sum, landing) => sum + landing.gear, 0);
+  let gear = ground > 0 ? `${ground} gear on the ground.` : 'Nothing on the ground.';
+  if (crate > 0) gear = `The +${crate} crate lands here this move${ground > 0 ? `, on top of ${ground} gear on the ground` : ''}.`;
+  else if (last) gear = 'No gear here. This is where the island ends.';
+
+  const others = othersAt(board, cell);
+  const strongest = square?.strongestOther ?? null;
+  let crowd = 'Nobody else is here right now. Others can still walk in.';
+  if (board.round === 0) crowd = 'Everyone lands at the same moment, so nobody is here yet.';
+  else if (others > 0 && strongest === null) crowd = `${plural(others, 'player')} ${others === 1 ? 'is' : 'are'} here now. The fog hides their gear.`;
+  else if (others > 0 && strongest !== null) {
+    const who = others === 1 ? `1 player is here now, with ${strongest} gear.` : `${others} players are here now, the strongest with ${strongest} gear.`;
+    const mine = board.you.gear;
+    const verdict = strongest > mine ? 'If they stay, you lose a heart.' : strongest === mine ? 'Level with you, so you would split.' : 'You would take the square.';
+    crowd = `${who} ${verdict}`;
+  }
+  return { title, gear, crowd };
+}
+
+/** Who held the most gear on the player's square in a round, other than the player. */
+function strongestRival(view: RoundView, seats: readonly SeatName[]): { name: string; gear: number } {
+  const rivals = view.roster.filter(entry => entry.seat !== 0);
+  const most = Math.max(...rivals.map(entry => entry.gearBefore));
+  const top = rivals.filter(entry => entry.gearBefore === most);
+  return { name: top.length === 1 ? nameOf(seats, (top[0] as (typeof top)[number]).seat) : `${top.length} players`, gear: most };
+}
+
+/** One sentence on why the run ended where it did. */
+export function whyLine(snapshot: RunSnapshot): string {
+  const { outcome, rounds, seats } = snapshot;
+  if (!outcome) return '';
+  const mine = (view: RoundView) => view.roster.find(entry => entry.seat === 0);
+
+  const fatal = rounds.find(view => mine(view)?.out);
+  if (fatal) {
+    const rival = strongestRival(fatal, seats);
+    return `You went out on ${roundLabel(fatal.round)}: ${rival.name} had ${rival.gear} gear to your ${mine(fatal)?.gearBefore ?? 0}.`;
+  }
+
+  const rivals = outcome.winners.filter(seat => seat !== 0);
+  const first = rivals.length > 0 ? nameOf(seats, rivals[0] as number) : 'Nobody';
+  if (outcome.place === 1) {
+    if (!outcome.shared) return `You had the most gear on the last square: ${outcome.gear}.`;
+    return `You finished level with ${rivals.length > 1 ? `${first} and ${others(rivals.length - 1)}` : first} on gear and hearts.`;
+  }
+
+  const last = rounds.find(view => view.round === LAST_ROUND);
+  const me = last ? mine(last) : undefined;
+  if (last && me?.hurt) {
+    const rival = strongestRival(last, seats);
+    return `On the last square ${rival.name} had ${rival.gear} gear to your ${me.gearBefore}, so you lost a heart.`;
+  }
+  if (me) return `You matched ${first} on gear, but they had more hearts left.`;
+  return `${first} finished ahead of you.`;
+}
+
+/** One thing to try on the next run. */
+export function nextTimeLine(snapshot: RunSnapshot): string {
+  const { rounds, seats } = snapshot;
+  let missed: { view: RoundView; cell: Cell; gear: number; takers: number[] } | null = null;
+  for (const view of rounds) {
+    if (view.cell === null) continue;
+    for (const crate of view.crates) {
+      if (crate.takers.includes(0)) continue;
+      if (!missed || crate.gear >= missed.gear) missed = { view, cell: crate.cell, gear: crate.gear, takers: crate.takers };
+    }
+  }
+  if (missed) {
+    const where = `+${missed.gear} crate on ${cellLabel(missed.cell)}`;
+    const taker = missed.takers.length === 1 ? nameOf(seats, missed.takers[0] as number) : `${missed.takers.length} players`;
+    const far = distance(missed.view.cell as Cell, missed.cell);
+    if (far === 0) return `You reached the ${where}, but ${taker} had more gear. Arrive stronger, or pick a quieter square.`;
+    const fate = missed.takers.length === 0 ? 'Nobody took it.' : missed.takers.length === 1 ? `${taker} took it.` : `${taker} split it.`;
+    return `The ${where} was ${plural(far, 'square')} from where you stood on ${roundLabel(missed.view.round)}. ${fate}`;
+  }
+
+  const hurt = rounds.find(view => view.roster.find(entry => entry.seat === 0)?.hurt);
+  if (hurt && hurt.cell !== null) {
+    const where = hurt.round === 0 ? `landing on ${cellLabel(hurt.cell)}` : hurt.round === LAST_ROUND ? 'on the last square' : `on ${cellLabel(hurt.cell)} in ${roundLabel(hurt.round)}`;
+    return `You lost a heart ${where}. Check the ▲ number before you share a square.`;
+  }
+  return 'A clean run. Try a practice run to test a different route.';
+}
+
+/** Time left until the next island opens at 00:00 UTC. */
+export function nextIslandIn(now: number): string {
+  const day = 86_400_000;
+  const minutes = Math.floor((day - (now % day)) / 60_000);
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+export function playLabel(card: StartCard): string {
+  if (!card.loggedIn) return 'Log in to play';
+  if (card.yours) return 'See your result';
+  return card.inProgress ? 'Resume your run' : 'Play this island';
+}
+
+export function leaderLine(row: BoardRow): string {
+  return `${row.shared ? 'Joint ' : ''}${ordinal(row.place)} · ${row.gear} gear · ${plural(row.hearts, 'heart')}${row.late ? ' · late' : ''}`;
 }

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { newMatch } from '../shared/engine/match';
 import { flatIsland, smallConfig } from '../shared/engine/testing';
-import type { RunOutcome, SeatName } from '../shared/protocol';
+import type { BoardRow, RunOutcome, RunSnapshot, SeatName, StartCard } from '../shared/protocol';
 import { boardView, type RosterEntry, type RoundView } from '../shared/view';
-import { actionLabel, crateLine, describeRound, ordinal, outcomeLine, roundLabel } from './copy';
+import { actionLabel, briefing, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, outcomeLine, playLabel, roundLabel, squareIntel, whyLine } from './copy';
 
 const seats: SeatName[] = [
   { name: 'you', house: false },
@@ -105,5 +105,148 @@ describe('outcomeLine', () => {
     expect(outcomeLine(outcome({ place: 1, shared: true, gear: 0, winners: [0, 1, 2, 3] }), seats)).toBe('Joint 1st with ann and 2 others on 0 gear.');
     expect(outcomeLine(outcome({ place: 5, gear: 3, winners: [1] }), seats)).toBe('5th of 24 with 3 gear. ann won.');
     expect(outcomeLine(outcome({ place: 3, shared: true, gear: 3, winners: [1, 3] }), seats)).toBe('Joint 3rd of 24 with 3 gear. ann and 1 other shared the win.');
+  });
+});
+
+describe('briefing', () => {
+  const crates = [
+    { round: 1, cell: 8, gear: 3 },
+    { round: 2, cell: 23, gear: 4 },
+    { round: 3, cell: 12, gear: 8 },
+  ];
+  const fresh = newMatch(flatIsland({}, crates, 18), smallConfig(2));
+
+  it('tells a landing player what to do and where the first crate will fall', () => {
+    expect(briefing(boardView(fresh, 0))).toEqual(['Pick any square to land on.', 'Next crate: +3 on B2.', 'Everyone ends on the last square, marked with a triangle.']);
+  });
+
+  it('names this move\'s crate, the next one and the storm', () => {
+    expect(briefing(boardView({ ...fresh, round: 2, position: [24, 30] }, 0))).toEqual([
+      'A +4 crate lands on C4 this move.',
+      'Next crate: +8 on F2.',
+      'The storm closes to 2 squares from the last square.',
+    ]);
+    expect(briefing(boardView({ ...fresh, round: 3, position: [24, 30] }, 0))).toEqual(['A +8 crate lands on F2 this move.', 'The storm closes to 1 square from the last square.']);
+  });
+
+  it('explains the last round and says nothing once the match is over', () => {
+    expect(briefing(boardView({ ...fresh, round: 4, position: [24, 30] }, 0))).toEqual(['Everyone still standing meets on the last square.', 'The most gear there wins.']);
+    expect(briefing(boardView({ ...fresh, round: 5, position: [18, 18] }, 0))).toEqual([]);
+  });
+});
+
+describe('squareIntel', () => {
+  const crates = [{ round: 2, cell: 23, gear: 4 }];
+  const island = flatIsland({ 16: 2, 23: 1 }, crates, 18);
+  const at = (fog = false) => boardView({ ...newMatch(island, smallConfig(5, { fog })), round: 2, position: [24, 10, 10, 25, 31], gear: [3, 5, 1, 3, 2] }, 0);
+
+  it('describes a crate square with gear already on the ground', () => {
+    expect(squareIntel(at(), 23)).toEqual({ title: 'C4', gear: 'The +4 crate lands here this move, on top of 1 gear on the ground.', crowd: 'Nobody else is here right now. Others can still walk in.' });
+  });
+
+  it('describes plain ground, bare ground, the last square and where you stand', () => {
+    expect(squareIntel(at(), 16).gear).toBe('2 gear on the ground.');
+    expect(squareIntel(at(), 17).gear).toBe('Nothing on the ground.');
+    expect(squareIntel(at(), 18)).toMatchObject({ title: 'E3 · the last square', gear: 'No gear here. This is where the island ends.' });
+    expect(squareIntel(at(), 24).title).toBe('D4 · where you are');
+  });
+
+  it('says what would happen against the players already there', () => {
+    expect(squareIntel(at(), 10).crowd).toBe('2 players are here now, the strongest with 5 gear. If they stay, you lose a heart.');
+    expect(squareIntel(at(), 25).crowd).toBe('1 player is here now, with 3 gear. Level with you, so you would split.');
+    expect(squareIntel(at(), 31).crowd).toBe('1 player is here now, with 2 gear. You would take the square.');
+  });
+
+  it('admits what the fog hides', () => {
+    expect(squareIntel(at(true), 10).crowd).toBe('2 players are here now. The fog hides their gear.');
+  });
+
+  it('explains that nobody can be seen before landing', () => {
+    expect(squareIntel(boardView(newMatch(island, smallConfig(5)), 0), 16)).toEqual({ title: 'C3', gear: '2 gear on the ground.', crowd: 'Everyone lands at the same moment, so nobody is here yet.' });
+  });
+});
+
+describe('result explanations', () => {
+  const board = boardView({ ...newMatch(flatIsland(), smallConfig(4)), round: 5, position: [24, 24, 24, 24] }, 0);
+  const snap = (rounds: RoundView[], result: Partial<RunOutcome>): RunSnapshot => ({
+    island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none' },
+    practice: false,
+    coach: false,
+    seats,
+    board,
+    rounds,
+    outcome: outcome(result),
+  });
+  const quiet = view([entry(0, 2, { gained: 1 })], { round: 3, cell: 17 });
+
+  it('explains a win and a joint win', () => {
+    const last = view([entry(0, 9), entry(1, 4, { hurt: true })], { round: 4, cell: 24 });
+    expect(whyLine(snap([last], { place: 1, gear: 9, winners: [0] }))).toBe('You had the most gear on the last square: 9.');
+    const level = view([entry(0, 9), entry(1, 9)], { round: 4, cell: 24 });
+    expect(whyLine(snap([level], { place: 1, shared: true, gear: 9, winners: [0, 1] }))).toBe('You finished level with ann on gear and hearts.');
+  });
+
+  it('names the round and the player that put you out', () => {
+    const fatal = view([entry(1, 6, { gained: 2 }), entry(0, 2, { hurt: true, out: true })], { round: 2, cell: 23 });
+    expect(whyLine(snap([fatal], { place: 20 }))).toBe('You went out on Move 2: ann had 6 gear to your 2.');
+  });
+
+  it('explains a heart lost on the last square', () => {
+    const last = view([entry(2, 13), entry(0, 9, { hurt: true })], { round: 4, cell: 24 });
+    expect(whyLine(snap([last], { place: 4, gear: 9, winners: [2] }))).toBe('On the last square House Heron had 13 gear to your 9, so you lost a heart.');
+  });
+
+  it('explains finishing level on gear but behind on hearts', () => {
+    const last = view([entry(0, 9), entry(3, 9)], { round: 4, cell: 24 });
+    expect(whyLine(snap([last], { place: 2, gear: 9, winners: [3] }))).toBe('You matched bob on gear, but they had more hearts left.');
+  });
+
+  it('points at the biggest crate you did not take and how far away you were', () => {
+    const missed = view([entry(0, 2)], { round: 3, cell: 23, crates: [{ cell: 12, gear: 8, takers: [1], contenders: 2 }] });
+    const small = view([entry(0, 2)], { round: 2, cell: 24, crates: [{ cell: 26, gear: 4, takers: [], contenders: 0 }] });
+    expect(nextTimeLine(snap([small, missed], {}))).toBe('The +8 crate on F2 was 3 squares from where you stood on Move 3. ann took it.');
+    expect(nextTimeLine(snap([small], {}))).toBe('The +4 crate on F4 was 2 squares from where you stood on Move 2. Nobody took it.');
+  });
+
+  it('says so when you reached a crate and someone stronger took it', () => {
+    const beaten = view([entry(1, 6, { gained: 8 }), entry(0, 2, { hurt: true })], { round: 3, cell: 12, crates: [{ cell: 12, gear: 8, takers: [1], contenders: 2 }] });
+    expect(nextTimeLine(snap([beaten], {}))).toBe('You reached the +8 crate on F2, but ann had more gear. Arrive stronger, or pick a quieter square.');
+  });
+
+  it('falls back to the heart you lost, then to a practice run', () => {
+    const hurt = view([entry(1, 6), entry(0, 2, { hurt: true })], { round: 1, cell: 9 });
+    expect(nextTimeLine(snap([hurt, quiet], {}))).toBe('You lost a heart on C2 in Move 1. Check the ▲ number before you share a square.');
+    expect(nextTimeLine(snap([quiet], {}))).toBe('A clean run. Try a practice run to test a different route.');
+  });
+});
+
+describe('small labels', () => {
+  it('counts down to the next island at midnight UTC', () => {
+    expect(nextIslandIn(Date.parse('2026-12-01T17:48:00Z'))).toBe('6h 12m');
+    expect(nextIslandIn(Date.parse('2026-12-01T23:15:30Z'))).toBe('44m');
+  });
+
+  it('labels the start button for each visitor', () => {
+    const card = (overrides: Partial<StartCard>): StartCard => ({
+      island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none' },
+      played: 0,
+      loggedIn: true,
+      yours: null,
+      inProgress: false,
+      yesterday: null,
+      streak: 0,
+      ...overrides,
+    });
+    const row: BoardRow = { username: 'you', place: 4, shared: false, gear: 9, hearts: 1, late: false };
+    expect(playLabel(card({ loggedIn: false }))).toBe('Log in to play');
+    expect(playLabel(card({ yours: row }))).toBe('See your result');
+    expect(playLabel(card({ inProgress: true }))).toBe('Resume your run');
+    expect(playLabel(card({}))).toBe('Play this island');
+  });
+
+  it('writes a leaderboard line', () => {
+    const row: BoardRow = { username: 'ann', place: 1, shared: false, gear: 15, hearts: 2, late: false };
+    expect(leaderLine(row)).toBe('1st · 15 gear · 2 hearts');
+    expect(leaderLine({ ...row, place: 2, shared: true, hearts: 1, late: true })).toBe('Joint 2nd · 15 gear · 1 heart · late');
   });
 });
