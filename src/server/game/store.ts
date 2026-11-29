@@ -100,8 +100,16 @@ export interface GameStore {
   /** Gives up a claim whose comment could not be posted, so it can be tried again. */
   releaseComment(islandId: string, userId: string): Promise<void>;
   hasCommented(islandId: string, userId: string): Promise<boolean>;
-  /** Records the address of a player's result comment, so they can open it later. */
-  setCommentUrl(islandId: string, userId: string, url: string): Promise<void>;
+  /** Records a player's result comment: its address, and an index from the comment back to the player. */
+  setComment(islandId: string, userId: string, comment: { id: string; url: string }): Promise<void>;
+  /** Forgets everything stored about a post: its island, its results thread, and the island's link to it. */
+  removePost(postId: string): Promise<void>;
+  /**
+   * Forgets a comment Reddit says was deleted. For a result comment that is its address, its index
+   * and the claim, so the player may post again. For a post's results thread it is the thread record.
+   * Does nothing for a comment the game does not know.
+   */
+  removeComment(commentId: string, postId: string): Promise<void>;
   getCommentUrl(islandId: string, userId: string): Promise<string | null>;
   /** Records the stickied results comment of a post. */
   setPostThread(postId: string, commentId: string): Promise<void>;

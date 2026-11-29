@@ -36,7 +36,7 @@ beforeEach(() => {
     postComment: async text => {
       if (commentFails) throw new Error('reddit refused t1_secret');
       comments.push(text);
-      return 'https://reddit.test/comment';
+      return { id: 't1_comment', url: 'https://reddit.test/comment' };
     },
   });
 });
@@ -208,7 +208,7 @@ describe('what is sent', () => {
       session: async () => ann,
       islandId: async () => DAY1,
       now: () => during(DAY1),
-      postComment: async () => 'https://reddit.test/comment',
+      postComment: async () => ({ id: 't1_comment', url: 'https://reddit.test/comment' }),
     });
     const response = await broken.request('/run');
     const text = await response.text();

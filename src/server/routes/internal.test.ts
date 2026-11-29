@@ -4,9 +4,11 @@ import { ensureSecret } from '../game/secret';
 import { createInternalApi, type InternalDeps } from './internal';
 
 let jobs: number[];
+let removed: string[];
 let deps: InternalDeps;
 beforeEach(() => {
   jobs = [];
+  removed = [];
   deps = {
     runDailyJob: async now => {
       jobs.push(now);
@@ -14,10 +16,17 @@ beforeEach(() => {
     createPostNow: async () => 't3_abc123',
     subredditName: () => 'final_circle_dev',
     now: () => 4242,
+    removePost: async postId => {
+      removed.push(`post ${postId}`);
+    },
+    removeComment: async (commentId, postId) => {
+      removed.push(`comment ${commentId} on ${postId}`);
+    },
   };
 });
 
-const post = (app: ReturnType<typeof createInternalApi>, path: string) => app.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+const post = (app: ReturnType<typeof createInternalApi>, path: string, body: unknown = {}) =>
+  app.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
 
 describe('POST /cron/daily', () => {
   it('runs the daily job once', async () => {
@@ -61,6 +70,36 @@ describe('POST /triggers/on-app-install', () => {
   it('reports an error without failing the install', async () => {
     const failing = createInternalApi({ ...deps, runDailyJob: async () => { throw new Error('reddit is down'); } });
     const response = await post(failing, '/triggers/on-app-install');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: 'error' });
+  });
+});
+
+describe('delete triggers', () => {
+  it('forgets a deleted post', async () => {
+    const response = await post(createInternalApi(deps), '/triggers/on-post-delete', { type: 'PostDelete', postId: 't3_gone' });
+    expect(await response.json()).toMatchObject({ status: 'success' });
+    expect(removed).toEqual(['post t3_gone']);
+  });
+
+  it('forgets a deleted comment', async () => {
+    const response = await post(createInternalApi(deps), '/triggers/on-comment-delete', { type: 'CommentDelete', commentId: 't1_gone', postId: 't3_post', parentId: 't3_post' });
+    expect(await response.json()).toMatchObject({ status: 'success' });
+    expect(removed).toEqual(['comment t1_gone on t3_post']);
+  });
+
+  it('does nothing, and says so plainly, when the event names nothing or is not JSON', async () => {
+    for (const [path, body] of [['/triggers/on-post-delete', {}], ['/triggers/on-comment-delete', { commentId: 7 }], ['/triggers/on-post-delete', 'not json']] as const) {
+      const response = await post(createInternalApi(deps), path, body);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: 'success' });
+    }
+    expect(removed).toEqual([]);
+  });
+
+  it('reports an error when storage fails, so Reddit can see it', async () => {
+    const failing = createInternalApi({ ...deps, removePost: async () => { throw new Error('storage is down'); } });
+    const response = await post(failing, '/triggers/on-post-delete', { postId: 't3_gone' });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ status: 'error' });
   });

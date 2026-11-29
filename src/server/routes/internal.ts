@@ -9,6 +9,18 @@ export interface InternalDeps {
   createPostNow(now: number): Promise<string | null>;
   subredditName(): string;
   now(): number;
+  /** Forgets everything stored about a post Reddit says was deleted. */
+  removePost(postId: string): Promise<void>;
+  /** Forgets a comment Reddit says was deleted. */
+  removeComment(commentId: string, postId: string): Promise<void>;
+}
+
+/** The ids a delete event carries. Anything that is not a non-empty string is treated as absent. */
+async function idsFrom(request: { json(): Promise<unknown> }): Promise<{ postId: string | null; commentId: string | null }> {
+  const body: unknown = await request.json().catch(() => null);
+  const record = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  const id = (value: unknown): string | null => (typeof value === 'string' && value.length > 0 ? value : null);
+  return { postId: id(record.postId), commentId: id(record.commentId) };
 }
 
 /** Routes Reddit itself calls. Mount at `/internal`. */
@@ -43,6 +55,29 @@ export function createInternalApi(deps: InternalDeps): Hono {
     } catch (error) {
       console.error('Install trigger failed:', error);
       return c.json<TriggerResponse>({ status: 'error', message: 'Today\'s island could not be posted.' });
+    }
+  });
+
+  // Reddit's rules: what the game stored about a deleted post or comment must be deleted too.
+  internal.post('/triggers/on-post-delete', async c => {
+    try {
+      const { postId } = await idsFrom(c.req);
+      if (postId) await deps.removePost(postId);
+      return c.json<TriggerResponse>({ status: 'success' });
+    } catch (error) {
+      console.error('Forgetting a deleted post failed:', error);
+      return c.json<TriggerResponse>({ status: 'error', message: 'The deleted post could not be forgotten.' });
+    }
+  });
+
+  internal.post('/triggers/on-comment-delete', async c => {
+    try {
+      const { postId, commentId } = await idsFrom(c.req);
+      if (postId && commentId) await deps.removeComment(commentId, postId);
+      return c.json<TriggerResponse>({ status: 'success' });
+    } catch (error) {
+      console.error('Forgetting a deleted comment failed:', error);
+      return c.json<TriggerResponse>({ status: 'error', message: 'The deleted comment could not be forgotten.' });
     }
   });
 

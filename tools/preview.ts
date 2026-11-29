@@ -39,7 +39,7 @@ app.route(
     now: () => Date.now(),
     postComment: async text => {
       console.log(`Comment: ${text}`);
-      return `http://localhost:${PORT}/splash.html?comment=1`;
+      return { id: 't1_preview', url: `http://localhost:${PORT}/splash.html?comment=1` };
     },
   }),
 );

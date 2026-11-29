@@ -13,7 +13,14 @@ type Config = {
 };
 
 const config = JSON.parse(readFileSync(new URL('../../devvit.json', import.meta.url), 'utf8')) as Config;
-const internal = createInternalApi({ runDailyJob: async () => undefined, createPostNow: async () => 't3_x', subredditName: () => 'sub', now: () => 0 });
+const internal = createInternalApi({
+  runDailyJob: async () => undefined,
+  createPostNow: async () => 't3_x',
+  subredditName: () => 'sub',
+  now: () => 0,
+  removePost: async () => undefined,
+  removeComment: async () => undefined,
+});
 
 async function served(endpoint: string): Promise<boolean> {
   expect(endpoint.startsWith('/internal/')).toBe(true);
@@ -32,7 +39,8 @@ describe('devvit.json', () => {
       ...config.menu.items.map(item => item.endpoint),
       ...Object.values(config.triggers),
     ];
-    expect(endpoints.length).toBeGreaterThanOrEqual(3);
+    expect(endpoints.length).toBeGreaterThanOrEqual(5);
+    expect(config.triggers).toMatchObject({ onPostDelete: '/internal/triggers/on-post-delete', onCommentDelete: '/internal/triggers/on-comment-delete' });
     for (const endpoint of endpoints) expect(await served(endpoint), endpoint).toBe(true);
   });
 

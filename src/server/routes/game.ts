@@ -13,8 +13,8 @@ export interface GameApiDeps {
   /** The island shown by the post being viewed. Null if there is none. */
   islandId(): Promise<string | null>;
   now(): number;
-  /** Posts a comment for the visitor on the post being viewed, and returns the comment's address. */
-  postComment(text: string): Promise<string>;
+  /** Posts a comment for the visitor on the post being viewed, and returns the comment's id and address. */
+  postComment(text: string): Promise<{ id: string; url: string }>;
 }
 
 type Status = 400 | 401 | 404 | 409 | 500;

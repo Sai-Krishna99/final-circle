@@ -152,7 +152,7 @@ describe('retention of player data', () => {
     await store.setWinner(ISLAND, route('t2_ann'));
     await store.saveStats('t2_ann', stats);
     await store.claimComment(ISLAND, 't2_ann');
-    await store.setCommentUrl(ISLAND, 't2_ann', 'https://reddit.test/c1');
+    await store.setComment(ISLAND, 't2_ann', { id: 't1_c1', url: 'https://reddit.test/c1' });
     await store.pinIslandRules(ISLAND, { twist: 'fog', config: {} as never });
     await store.setPostIsland('t3_post', ISLAND);
     await store.setIslandPost(ISLAND, 't3_post');
@@ -205,6 +205,13 @@ describe('retention of player data', () => {
     expect((await store.getRun(ISLAND, 't2_ann', false))?.choices).toEqual([16]);
     expect(await store.hasCommented(ISLAND, 't2_ann')).toBe(false);
     expect(await store.getWinner(ISLAND)).toBeNull();
+  });
+
+  it('forgets the index from a comment back to its player along with the rest', async () => {
+    later(31);
+    await store.claimComment(ISLAND, 't2_ann');
+    await store.removeComment('t1_c1', 't3_post');
+    expect(await store.hasCommented(ISLAND, 't2_ann')).toBe(true);
   });
 
   it('lets an island be played afresh once its data has gone', async () => {

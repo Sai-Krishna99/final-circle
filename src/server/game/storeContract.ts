@@ -178,10 +178,49 @@ export function describeStore(name: string, make: () => GameStore): void {
 
     it('remembers where a player\'s result comment is', async () => {
       expect(await store.getCommentUrl(ISLAND, 't2_ann')).toBeNull();
-      await store.setCommentUrl(ISLAND, 't2_ann', 'https://reddit.test/c1');
+      await store.setComment(ISLAND, 't2_ann', { id: 't1_c1', url: 'https://reddit.test/c1' });
       expect(await store.getCommentUrl(ISLAND, 't2_ann')).toBe('https://reddit.test/c1');
       expect(await store.getCommentUrl(ISLAND, 't2_bob')).toBeNull();
       expect(await store.getCommentUrl('2026-12-02', 't2_ann')).toBeNull();
+    });
+
+    it('forgets a deleted post, and the island\'s link to it only if it was that post', async () => {
+      await store.setPostIsland('t3_first', ISLAND);
+      await store.setPostThread('t3_first', 't1_thread');
+      await store.setIslandPost(ISLAND, 't3_first');
+      await store.setPostIsland('t3_second', ISLAND);
+      await store.removePost('t3_second');
+      expect(await store.getPostIsland('t3_second')).toBeNull();
+      expect(await store.getIslandPost(ISLAND)).toBe('t3_first');
+      await store.removePost('t3_first');
+      expect(await store.getPostIsland('t3_first')).toBeNull();
+      expect(await store.getPostThread('t3_first')).toBeNull();
+      expect(await store.getIslandPost(ISLAND)).toBeNull();
+      await store.removePost('t3_unknown');
+    });
+
+    it('forgets a deleted result comment and lets the player post again, keeping the result', async () => {
+      await store.addRoute(ISLAND, route('t2_ann'));
+      await store.claimComment(ISLAND, 't2_ann');
+      await store.setComment(ISLAND, 't2_ann', { id: 't1_mine', url: 'https://reddit.test/mine' });
+      await store.removeComment('t1_someone_elses', 't3_post');
+      expect(await store.getCommentUrl(ISLAND, 't2_ann')).toBe('https://reddit.test/mine');
+      expect(await store.hasCommented(ISLAND, 't2_ann')).toBe(true);
+      await store.removeComment('t1_mine', 't3_post');
+      expect(await store.getCommentUrl(ISLAND, 't2_ann')).toBeNull();
+      expect(await store.hasCommented(ISLAND, 't2_ann')).toBe(false);
+      expect(await store.claimComment(ISLAND, 't2_ann')).toBe(true);
+      expect(await store.getRoute(ISLAND, 't2_ann')).not.toBeNull();
+    });
+
+    it('forgets a deleted results thread, and only that post\'s', async () => {
+      await store.setPostThread('t3_one', 't1_thread_one');
+      await store.setPostThread('t3_two', 't1_thread_two');
+      await store.removeComment('t1_thread_one', 't3_one');
+      expect(await store.getPostThread('t3_one')).toBeNull();
+      expect(await store.getPostThread('t3_two')).toBe('t1_thread_two');
+      await store.removeComment('t1_not_the_thread', 't3_two');
+      expect(await store.getPostThread('t3_two')).toBe('t1_thread_two');
     });
 
     it('remembers a post\'s results thread', async () => {

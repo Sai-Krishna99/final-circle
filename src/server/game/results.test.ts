@@ -110,9 +110,9 @@ describe('closeIsland', () => {
 
 describe('posting a result as a comment', () => {
   let posted: string[];
-  const post = async (text: string): Promise<string> => {
+  const post = async (text: string): Promise<{ id: string; url: string }> => {
     posted.push(text);
-    return `https://reddit.test/c${posted.length}`;
+    return { id: `t1_c${posted.length}`, url: `https://reddit.test/c${posted.length}` };
   };
   beforeEach(() => {
     posted = [];
@@ -156,9 +156,18 @@ describe('posting a result as a comment', () => {
     expect((await service.resultsView(session('bob'), DAY1)).commentUrl).toBeNull();
   });
 
+  it('forgets the comment when Reddit says it was deleted, so it can be posted again', async () => {
+    await playOut(service, session('ann'), DAY1, greedy);
+    await service.postResult(session('ann'), DAY1, post);
+    await store.removeComment('t1_c1', 't3_post');
+    expect(await service.resultsView(session('ann'), DAY1)).toMatchObject({ commented: false, commentUrl: null });
+    await service.postResult(session('ann'), DAY1, post);
+    expect(posted).toHaveLength(2);
+  });
+
   it('keeps the comment as posted when its address cannot be stored', async () => {
     class NoUrl extends MemoryStore {
-      override async setCommentUrl(): Promise<void> {
+      override async setComment(): Promise<void> {
         throw new Error('storage hiccup');
       }
     }

@@ -52,6 +52,8 @@ const keys = {
   islandPost: (islandId: string) => `fc:island-post:${islandId}`,
   commented: (islandId: string, userId: string) => `fc:commented:${islandId}:${userId}`,
   commentUrl: (islandId: string, userId: string) => `fc:comment-url:${islandId}:${userId}`,
+  /** From a comment's id back to the island and player it belongs to, so a deleted comment can be forgotten. */
+  commentOwner: (commentId: string) => `fc:comment:${commentId}`,
   thread: (postId: string) => `fc:thread:${postId}`,
   flair: (islandId: string) => `fc:flair:${islandId}`,
   daily: (islandId: string) => `fc:daily:${islandId}`,
@@ -223,8 +225,22 @@ export class RedisStore implements GameStore {
     return Boolean(await this.redis.get(keys.commented(islandId, userId)));
   }
 
-  async setCommentUrl(islandId: string, userId: string, url: string): Promise<void> {
-    await this.redis.set(keys.commentUrl(islandId, userId), url, this.kept());
+  async setComment(islandId: string, userId: string, comment: { id: string; url: string }): Promise<void> {
+    await this.redis.set(keys.commentUrl(islandId, userId), comment.url, this.kept());
+    await this.redis.set(keys.commentOwner(comment.id), JSON.stringify({ islandId, userId }), this.kept());
+  }
+
+  async removePost(postId: string): Promise<void> {
+    const islandId = await this.redis.get(keys.post(postId));
+    if (islandId && (await this.redis.get(keys.islandPost(islandId))) === postId) await this.redis.del(keys.islandPost(islandId));
+    await this.redis.del(keys.post(postId), keys.thread(postId));
+  }
+
+  async removeComment(commentId: string, postId: string): Promise<void> {
+    if ((await this.redis.get(keys.thread(postId))) === commentId) await this.redis.del(keys.thread(postId));
+    const owner = parse<{ islandId: string; userId: string }>(await this.redis.get(keys.commentOwner(commentId)));
+    if (!owner) return;
+    await this.redis.del(keys.commentOwner(commentId), keys.commentUrl(owner.islandId, owner.userId), keys.commented(owner.islandId, owner.userId));
   }
 
   async getCommentUrl(islandId: string, userId: string): Promise<string | null> {

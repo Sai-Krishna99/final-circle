@@ -200,15 +200,15 @@ export class GameService {
    * address. The text is built here from the stored result, so nothing the browser sends can end up
    * in a comment.
    */
-  async postResult(session: Session, islandId: string, post: (text: string) => Promise<string>): Promise<string> {
+  async postResult(session: Session, islandId: string, post: (text: string) => Promise<{ id: string; url: string }>): Promise<string> {
     const daily = await this.islandFor(session, islandId);
     const [route, run] = await Promise.all([this.store.getRoute(islandId, session.userId), this.store.getRun(islandId, session.userId, false)]);
     if (!route || !run?.outcome) throw new RunStateError('Finish your official run before posting your result.');
     if (!(await this.store.claimComment(islandId, session.userId))) throw new RunStateError('You have already posted this result.');
-    let url: string;
+    let comment: { id: string; url: string };
     try {
       const stats = await this.store.getStats(session.userId);
-      url = await post(
+      comment = await post(
         resultComment({
           username: route.username,
           island: summaryOf(daily),
@@ -226,8 +226,8 @@ export class GameService {
       throw error;
     }
     // The comment exists from here on, whether or not its address can be kept.
-    await this.store.setCommentUrl(islandId, session.userId, url).catch((failure: unknown) => console.error('A comment\'s address could not be stored:', failure));
-    return url;
+    await this.store.setComment(islandId, session.userId, comment).catch((failure: unknown) => console.error('A comment\'s address could not be stored:', failure));
+    return comment.url;
   }
 
   /**

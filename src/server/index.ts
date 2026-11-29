@@ -38,6 +38,8 @@ app.route(
     createPostNow: async now => (await createDailyPost(await game.postDeps(), now, true)).postId,
     subredditName: currentSubredditName,
     now: () => Date.now(),
+    removePost: postId => game.store.removePost(postId),
+    removeComment: (commentId, postId) => game.store.removeComment(commentId, postId),
   }),
 );
 

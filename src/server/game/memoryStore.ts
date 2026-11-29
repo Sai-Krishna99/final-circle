@@ -19,6 +19,8 @@ export class MemoryStore implements GameStore {
   private readonly comments = new Set<string>();
   private readonly threads = new Map<string, string>();
   private readonly commentUrls = new Map<string, string>();
+  /** Comment id to the `island:user` it belongs to. */
+  private readonly commentOwners = new Map<string, string>();
   private readonly flairClaims = new Set<string>();
   private readonly rules = new Map<string, IslandRules>();
   private readonly dailyClaims = new Set<string>();
@@ -146,8 +148,25 @@ export class MemoryStore implements GameStore {
     return this.comments.has(`${islandId}:${userId}`);
   }
 
-  async setCommentUrl(islandId: string, userId: string, url: string): Promise<void> {
-    this.commentUrls.set(`${islandId}:${userId}`, url);
+  async setComment(islandId: string, userId: string, comment: { id: string; url: string }): Promise<void> {
+    this.commentUrls.set(`${islandId}:${userId}`, comment.url);
+    this.commentOwners.set(comment.id, `${islandId}:${userId}`);
+  }
+
+  async removePost(postId: string): Promise<void> {
+    const islandId = this.postIslands.get(postId);
+    if (islandId !== undefined && this.islandPosts.get(islandId) === postId) this.islandPosts.delete(islandId);
+    this.postIslands.delete(postId);
+    this.threads.delete(postId);
+  }
+
+  async removeComment(commentId: string, postId: string): Promise<void> {
+    if (this.threads.get(postId) === commentId) this.threads.delete(postId);
+    const owner = this.commentOwners.get(commentId);
+    if (owner === undefined) return;
+    this.commentOwners.delete(commentId);
+    this.commentUrls.delete(owner);
+    this.comments.delete(owner);
   }
 
   async getCommentUrl(islandId: string, userId: string): Promise<string | null> {
