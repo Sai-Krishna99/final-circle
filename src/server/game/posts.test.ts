@@ -67,6 +67,20 @@ describe('createDailyPost', () => {
     expect((await createDailyPost(deps, during(DAY1))).created).toBe(true);
   });
 
+  it('does not post twice when the post was made but recording its island failed', async () => {
+    class Hiccup extends MemoryStore {
+      failures = 1;
+      override async setPostIsland(postId: string, islandId: string): Promise<void> {
+        if (this.failures-- > 0) throw new Error('storage hiccup');
+        return super.setPostIsland(postId, islandId);
+      }
+    }
+    const flaky: PostDeps = { ...deps, store: new Hiccup() };
+    await expect(createDailyPost(flaky, during(DAY1))).rejects.toThrow('storage hiccup');
+    expect((await createDailyPost(flaky, during(DAY1))).created).toBe(false);
+    expect(titles).toHaveLength(1);
+  });
+
   it('submits another post for the same island when forced, and stops the scheduled one repeating it', async () => {
     const forced = await createDailyPost(deps, during(DAY1), true);
     expect(forced.created).toBe(true);
@@ -121,6 +135,13 @@ describe('runDailyJob', () => {
     await runDailyJob(job, closesAt(DAY1) + 120_000);
     expect(titles).toHaveLength(1);
     expect((await store.getWinner(DAY1))?.username).toBe('ann');
+  });
+
+  it('still creates today\'s post when closing yesterday fails, and reports the failure', async () => {
+    const job = jobDeps();
+    job.service.closeIsland = async () => { throw new Error('close failed'); };
+    await expect(runDailyJob(job, closesAt(DAY1) + 60_000)).rejects.toThrow('close failed');
+    expect(titles).toHaveLength(1);
   });
 
   it('still closes yesterday when today\'s post cannot be created', async () => {

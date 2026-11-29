@@ -10,6 +10,7 @@ import { getResults, getRun, postMove } from './api';
 import { Board } from './components/Board';
 import { ResultCard } from './components/ResultCard';
 import { RoundCard } from './components/RoundCard';
+import { withRecovery } from './flow';
 import { actionLabel, roundLabel } from './copy';
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
@@ -21,14 +22,17 @@ export const App = () => {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const show = useCallback(async (work: () => Promise<RunSnapshot>) => {
+  // Runs an action and shows the run it returns. If the screen had fallen out of step with the
+  // server (a lost response, a double tap), the run is reloaded so the player can always go on.
+  const show = useCallback(async (work: () => Promise<RunSnapshot>, practice: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      const next = await work();
+      const { snapshot: next } = await withRecovery(work, () => getRun(practice));
       setSnapshot(next);
       setSelected(null);
-      if (next.outcome) setResults(await getResults());
+      // The result still shows if the leaderboard cannot be fetched.
+      if (next.outcome) setResults(await getResults().catch(() => null));
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
@@ -58,7 +62,16 @@ export const App = () => {
   }, []);
 
   if (!snapshot) {
-    return <main className="p-4 text-sm text-slate-900 dark:text-slate-100">{error ?? 'Loading the island...'}</main>;
+    return (
+      <main className="flex flex-col items-start gap-2 p-4 text-sm text-slate-900 dark:text-slate-100">
+        <p>{error ?? 'Loading the island...'}</p>
+        {error ? (
+          <button type="button" disabled={busy} onClick={() => void show(() => getRun(false), false)} className="rounded bg-orange-600 px-4 py-2 font-semibold text-white disabled:opacity-40">
+            Try again
+          </button>
+        ) : null}
+      </main>
+    );
   }
 
   const { board, island } = snapshot;
@@ -88,13 +101,13 @@ export const App = () => {
       <Board board={board} selected={target} onSelect={setSelected} />
       {error ? <p className="text-[13px] font-medium text-red-700 dark:text-red-400">{error}</p> : null}
       {board.finished ? (
-        <ResultCard snapshot={snapshot} results={results} busy={busy} onPractice={() => void show(() => getRun(true))} />
+        <ResultCard snapshot={snapshot} results={results} busy={busy} onPractice={() => void show(() => getRun(true), true)} />
       ) : (
         <button
           type="button"
           disabled={busy || target === null}
           onClick={() => {
-            if (target !== null) void show(() => postMove({ round: board.round, cell: target, practice: snapshot.practice }));
+            if (target !== null) void show(() => postMove({ round: board.round, cell: target, practice: snapshot.practice }), snapshot.practice);
           }}
           className="self-start rounded bg-orange-600 px-4 py-2 font-semibold text-white disabled:opacity-40"
         >

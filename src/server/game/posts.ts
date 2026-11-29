@@ -31,16 +31,20 @@ export async function createDailyPost(deps: PostDeps, now: number, force = false
   const islandId = islandIdAt(now);
   const claimed = await deps.store.claimDailyPost(islandId);
   if (!claimed && !force) return { postId: null, islandId, created: false };
+  let postId: string;
   try {
     const rules = await deps.store.pinIslandRules(islandId, dailyRules(islandId));
     const first = await deps.store.pinFirstIsland(islandId);
-    const postId = await deps.submit(postTitle(dailyIsland(deps.keyed, islandId, rules, first)));
-    await deps.store.setPostIsland(postId, islandId);
-    return { postId, islandId, created: true };
+    postId = await deps.submit(postTitle(dailyIsland(deps.keyed, islandId, rules, first)));
   } catch (error) {
+    // No post was made, so let the next run try again.
     if (claimed) await deps.store.releaseDailyPost(islandId);
     throw error;
   }
+  // The post exists from here on. If this fails the claim is kept, so it is never posted twice;
+  // `islandForPost` gives the post its island the first time it is opened.
+  await deps.store.setPostIsland(postId, islandId);
+  return { postId, islandId, created: true };
 }
 
 /** The island a post shows. A post nobody recorded an island for is given today's, for good. */
@@ -52,8 +56,12 @@ export async function islandForPost(store: GameStore, postId: string, now: numbe
   return today;
 }
 
-/** The daily job: record yesterday's winner, then create today's post. Safe to run more than once. */
+/**
+ * The daily job: record yesterday's winner and create today's post. Each is attempted even if the
+ * other fails, and the job is safe to run again, so it is scheduled hourly and a failure is retried.
+ */
 export async function runDailyJob(deps: PostDeps & { service: GameService }, now: number): Promise<void> {
-  await deps.service.closeIsland(previousIslandId(islandIdAt(now)), now);
-  await createDailyPost(deps, now);
+  const attempts = await Promise.allSettled([deps.service.closeIsland(previousIslandId(islandIdAt(now)), now), createDailyPost(deps, now)]);
+  const failed = attempts.find((attempt): attempt is PromiseRejectedResult => attempt.status === 'rejected');
+  if (failed) throw failed.reason;
 }

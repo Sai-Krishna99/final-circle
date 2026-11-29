@@ -14,7 +14,7 @@ export interface InternalDeps {
 export function createInternalApi(deps: InternalDeps): Hono {
   const internal = new Hono();
 
-  // Always answers 200: a failing daily job is logged and retried by the next run, not by the scheduler.
+  // Always answers 200. The job is scheduled hourly and is safe to repeat, so a failed run is retried within the hour.
   internal.post('/cron/daily', async c => {
     try {
       await deps.runDailyJob(deps.now());
