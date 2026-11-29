@@ -32,6 +32,8 @@ export interface RunOutcome {
 export interface RunSnapshot {
   island: IslandSummary;
   practice: boolean;
+  /** The player has never finished an official run, so the screen explains itself. */
+  coach: boolean;
   /** Seat 0 is the player, under their own username. */
   seats: SeatName[];
   board: BoardView;

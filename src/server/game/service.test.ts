@@ -324,3 +324,24 @@ describe('a visitor who is not logged in', () => {
     expect(await store.getRun(DAY1, '', false)).toBeNull();
   });
 });
+
+describe('coaching', () => {
+  it('coaches a first official run from the first screen to the last move', async () => {
+    const ann = session('ann');
+    const opened = await service.open(ann, DAY1);
+    expect(opened.coach).toBe(true);
+    const moved = await service.move(ann, DAY1, 0, opened.board.legal[0] as Cell);
+    expect(moved.coach).toBe(true);
+  });
+
+  it('stops coaching once the player has finished an official run', async () => {
+    await playOut(service, session('ann'), DAY1);
+    expect((await service.open(session('ann'), DAY1)).coach).toBe(false);
+    expect((await service.open(session('ann', during(DAY2)), DAY2)).coach).toBe(false);
+  });
+
+  it('never coaches a practice run', async () => {
+    await playOut(service, session('ann'), DAY1);
+    expect((await service.open(session('ann'), DAY1, true)).coach).toBe(false);
+  });
+});

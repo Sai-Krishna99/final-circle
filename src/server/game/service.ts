@@ -70,11 +70,12 @@ function outcomeOf(final: MatchState): RunOutcome {
   };
 }
 
-function snapshotOf(run: RunRecord, daily: DailyIsland, played: Replay): RunSnapshot {
+function snapshotOf(run: RunRecord, daily: DailyIsland, played: Replay, coach: boolean): RunSnapshot {
   const final = played.states.at(-1) as MatchState;
   return {
     island: summaryOf(daily),
     practice: run.practice,
+    coach,
     seats: run.seats.map(seat => seatName(seat, run)),
     board: boardView(final, 0),
     rounds: played.results.map(result => roundView(result, 0)),
@@ -129,7 +130,7 @@ export class GameService {
     if (run.finished && !run.practice && !(await this.store.getRoute(islandId, session.userId))) {
       await this.record(run, played.states.at(-1) as MatchState);
     }
-    return snapshotOf(run, daily, played);
+    return snapshotOf(run, daily, played, await this.coaching(session, practice));
   }
 
   /** Plays the player's next round. `round` must be the round the run is waiting on. */
@@ -140,6 +141,7 @@ export class GameService {
     if (run.finished) throw new RunStateError('This run is finished.');
     if (round !== run.choices.length) throw new RunStateError(`This run is waiting on round ${run.choices.length}, not ${round}.`);
 
+    const coach = await this.coaching(session, practice);
     const next: RunRecord = { ...run, choices: [...run.choices, cell] };
     const played = replay(next, daily, this.keyed);
     const final = played.states.at(-1) as MatchState;
@@ -151,7 +153,7 @@ export class GameService {
     // Refused if another request already played this round.
     if (!(await this.store.saveRun(next, run.choices.length))) throw new RunStateError('This round has already been played.');
     if (next.finished && !practice) await this.record(next, final);
-    return snapshotOf(next, daily, played);
+    return snapshotOf(next, daily, played, coach);
   }
 
   /** The leaderboard and the player's own standing on an island. */
@@ -223,6 +225,11 @@ export class GameService {
   }
 
   /** The island for an id, under the rules it was first opened with. Throws if the id is not a date or its day has not started. */
+  /** A player is coached until they have finished one official run. */
+  private async coaching(session: Session, practice: boolean): Promise<boolean> {
+    return !practice && (await this.store.getStats(session.userId)).runs === 0;
+  }
+
   private async island(islandId: string, now: number): Promise<DailyIsland> {
     if (now < opensAt(islandId)) throw new RunStateError('This island has not opened yet.');
     const rules = await this.store.pinIslandRules(islandId, dailyRules(islandId));
