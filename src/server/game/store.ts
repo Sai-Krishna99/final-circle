@@ -1,23 +1,15 @@
 import type { GameConfig, TwistId } from '../../shared/engine/config';
 import type { Cell } from '../../shared/engine/grid';
 import type { PersonaKind } from '../../shared/engine/house';
+import type { RunOutcome } from '../../shared/protocol';
+
+export type { RunOutcome } from '../../shared/protocol';
 
 /** One place in a run's lobby. Seat 0 is always the player. */
 export type Seat =
   | { kind: 'you' }
   | { kind: 'route'; username: string; route: Cell[] }
   | { kind: 'house'; name: string; persona: PersonaKind };
-
-/** How a finished run ended for the player. */
-export interface RunOutcome {
-  place: number;
-  shared: boolean;
-  players: number;
-  gear: number;
-  hearts: number;
-  /** Seats that finished first. */
-  winners: number[];
-}
 
 /** The rules an island is played by, fixed the first time anyone opens it. */
 export interface IslandRules {

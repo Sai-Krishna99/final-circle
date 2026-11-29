@@ -1,0 +1,93 @@
+import type { TwistId } from './engine/config';
+import type { Cell } from './engine/grid';
+import type { BoardView, RoundView } from './view';
+
+/** Everything the browser and the server exchange. Types only: nothing here may hold a seed or a user id. */
+
+export interface IslandSummary {
+  id: string;
+  number: number;
+  name: string;
+  twist: TwistId;
+}
+
+export interface SeatName {
+  name: string;
+  /** House players are always labelled as such. */
+  house: boolean;
+}
+
+/** How a finished run ended for the player. */
+export interface RunOutcome {
+  place: number;
+  shared: boolean;
+  players: number;
+  gear: number;
+  hearts: number;
+  /** Seats that finished first. */
+  winners: number[];
+}
+
+/** Everything a player may see of their run. */
+export interface RunSnapshot {
+  island: IslandSummary;
+  practice: boolean;
+  /** Seat 0 is the player, under their own username. */
+  seats: SeatName[];
+  board: BoardView;
+  /** One per resolved round, oldest first. */
+  rounds: RoundView[];
+  /** Null until the match is finished. */
+  outcome: RunOutcome | null;
+}
+
+/** One line of a leaderboard. */
+export interface BoardRow {
+  username: string;
+  place: number;
+  shared: boolean;
+  gear: number;
+  hearts: number;
+  /** Finished after the island's day had closed. */
+  late: boolean;
+}
+
+export interface ResultsView {
+  island: IslandSummary;
+  /** Official runs finished on this island. */
+  played: number;
+  leaderboard: BoardRow[];
+  /** The player's own entry, with their route and their position on the leaderboard if it is in the top 100. */
+  yours: (BoardRow & { route: Cell[]; rank: number | null }) | null;
+  /** Landings per square. Null until the player has finished their official run. */
+  landings: number[] | null;
+  /** The recorded winner, once the day is closed. */
+  winner: { username: string; gear: number } | null;
+  stats: { streak: number; runs: number; wins: number };
+}
+
+/** What the post shows in the feed, before the game is opened. */
+export interface StartCard {
+  island: IslandSummary;
+  played: number;
+  loggedIn: boolean;
+  /** The visitor's finished official run on this island. */
+  yours: BoardRow | null;
+  /** The visitor has started their official run and not finished it. */
+  inProgress: boolean;
+  /** The recorded winner of the island before this one. */
+  yesterday: { username: string; gear: number } | null;
+  streak: number;
+}
+
+export interface MoveRequest {
+  round: number;
+  cell: number;
+  practice?: boolean;
+}
+
+export type ApiErrorCode = 'login' | 'no-island' | 'bad-request' | 'state' | 'illegal' | 'server';
+
+export interface ApiError {
+  error: { code: ApiErrorCode; message: string };
+}

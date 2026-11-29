@@ -1,45 +1,21 @@
-import { ROUNDS, type TwistId } from '../../shared/engine/config';
+import { ROUNDS } from '../../shared/engine/config';
 import type { Cell } from '../../shared/engine/grid';
 import type { MatchState } from '../../shared/engine/match';
 import { standings } from '../../shared/engine/standings';
-import { boardView, roundView, type BoardView, type RoundView } from '../../shared/view';
+import type { BoardRow, IslandSummary, ResultsView, RunOutcome, RunSnapshot, SeatName, StartCard } from '../../shared/protocol';
+import { boardView, roundView } from '../../shared/view';
 import { closesAt, dailyIsland, dailyRules, islandIdAt, keyedWith, opensAt, previousIslandId, type DailyIsland, type Keyed } from './daily';
 import { buildSeats } from './lobby';
 import { replay, runKey, type Replay } from './replay';
-import type { GameStore, PlayerStats, RouteRecord, RunOutcome, RunRecord, Seat } from './store';
+import type { GameStore, PlayerStats, RouteRecord, RunRecord, Seat } from './store';
 
-export type { RunOutcome } from './store';
+export type { IslandSummary, RunOutcome, RunSnapshot, SeatName } from '../../shared/protocol';
 
 /** Who is asking, and when. The service never reads the clock itself. */
 export interface Session {
   userId: string;
   username: string;
   now: number;
-}
-
-export interface SeatName {
-  name: string;
-  house: boolean;
-}
-
-export interface IslandSummary {
-  id: string;
-  number: number;
-  name: string;
-  twist: TwistId;
-}
-
-/** Everything a player may see of their run. Safe to send to that player. */
-export interface RunSnapshot {
-  island: IslandSummary;
-  practice: boolean;
-  /** Seat 0 is the player, under their own username. */
-  seats: SeatName[];
-  board: BoardView;
-  /** One per resolved round, oldest first. */
-  rounds: RoundView[];
-  /** Null until the match is finished. */
-  outcome: RunOutcome | null;
 }
 
 /** The request does not fit the run: not opened, finished, wrong round, or practice not allowed yet. */
@@ -104,6 +80,16 @@ function snapshotOf(run: RunRecord, daily: DailyIsland, played: Replay): RunSnap
     rounds: played.results.map(result => roundView(result, 0)),
     outcome: run.outcome ?? (final.round >= ROUNDS ? outcomeOf(final) : null),
   };
+}
+
+function rowOf(route: RouteRecord): BoardRow {
+  return { username: route.username, place: route.place, shared: route.shared, gear: route.gear, hearts: route.hearts, late: route.late };
+}
+
+/** A streak is only worth showing while it can still be continued: played today or yesterday. */
+function liveStreak(stats: PlayerStats, now: number): number {
+  const today = islandIdAt(now);
+  return stats.lastPlayedOn === today || stats.lastPlayedOn === previousIslandId(today) ? stats.streak : 0;
 }
 
 /** A streak counts consecutive days on which the player finished an official run, whichever island it was. */
@@ -198,15 +184,55 @@ export class GameService {
     return winner;
   }
 
-  /**
-   * The island for an id, under the rules it was first opened with. Throws if the visitor is not
-   * logged in, the id is not a date, or the island's day has not started.
-   */
-  private async islandFor(session: Session, islandId: string): Promise<DailyIsland> {
-    if (!session.userId) throw new RunStateError('Log in to play.');
-    if (session.now < opensAt(islandId)) throw new RunStateError('This island has not opened yet.');
+  /** What the post shows before the game is opened. Works for a logged-out visitor (`userId` null). */
+  async card(islandId: string, now: number, userId: string | null): Promise<StartCard> {
+    const daily = await this.island(islandId, now);
+    const [played, winner] = await Promise.all([this.store.routeCount(islandId), this.store.getWinner(previousIslandId(islandId))]);
+    const card: StartCard = {
+      island: summaryOf(daily),
+      played,
+      loggedIn: userId !== null,
+      yours: null,
+      inProgress: false,
+      yesterday: winner ? { username: winner.username, gear: winner.gear } : null,
+      streak: 0,
+    };
+    if (userId === null) return card;
+    const [route, run, stats] = await Promise.all([
+      this.store.getRoute(islandId, userId),
+      this.store.getRun(islandId, userId, false),
+      this.store.getStats(userId),
+    ]);
+    return { ...card, yours: route ? rowOf(route) : null, inProgress: run !== null && !run.finished, streak: liveStreak(stats, now) };
+  }
+
+  /** The leaderboard and the player's own standing, in the form sent to the browser. */
+  async resultsView(session: Session, islandId: string): Promise<ResultsView> {
+    const results = await this.results(session, islandId);
+    const ranked = await this.store.leaderboard(islandId, WINNER_SEARCH);
+    const position = ranked.findIndex(entry => entry.userId === session.userId);
+    return {
+      island: results.island,
+      played: results.played,
+      leaderboard: results.leaderboard.map(rowOf),
+      yours: results.yours ? { ...rowOf(results.yours), route: results.yours.route, rank: position === -1 ? null : position + 1 } : null,
+      landings: results.landings,
+      winner: results.winner,
+      stats: { streak: liveStreak(results.stats, session.now), runs: results.stats.runs, wins: results.stats.wins },
+    };
+  }
+
+  /** The island for an id, under the rules it was first opened with. Throws if the id is not a date or its day has not started. */
+  private async island(islandId: string, now: number): Promise<DailyIsland> {
+    if (now < opensAt(islandId)) throw new RunStateError('This island has not opened yet.');
     const rules = await this.store.pinIslandRules(islandId, dailyRules(islandId));
     return dailyIsland(this.keyed, islandId, rules);
+  }
+
+  /** As `island`, for a player. Throws if the visitor is not logged in. */
+  private async islandFor(session: Session, islandId: string): Promise<DailyIsland> {
+    if (!session.userId) throw new RunStateError('Log in to play.');
+    return this.island(islandId, session.now);
   }
 
   /** Builds a new run with its lobby chosen. Does not store it. */
