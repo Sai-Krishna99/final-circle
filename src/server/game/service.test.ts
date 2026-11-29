@@ -32,7 +32,7 @@ describe('open', () => {
     expect(snapshot.practice).toBe(false);
     expect(snapshot.seats).toHaveLength(24);
     expect(snapshot.seats[0]).toEqual({ name: 'ann', house: false });
-    expect(snapshot.island).toEqual({ id: DAY1, number: 1, name: dailyIsland(keyed, DAY1).name, twist: 'none', lastSquare: dailyIsland(keyed, DAY1).island.lastSquare });
+    expect(snapshot.island).toEqual({ id: DAY1, number: 1, name: dailyIsland(keyed, DAY1).name, twist: 'none', lastSquare: dailyIsland(keyed, DAY1).island.lastSquare, hearts: 2 });
   });
 
   it('fills an island nobody has played with labelled house players', async () => {
@@ -298,6 +298,14 @@ describe('rules pinned to an island', () => {
     const snapshot = await service.open(session('ann'), DAY1);
     expect(snapshot.island.twist).toBe('three-hearts');
     expect(snapshot.board.you.hearts).toBe(3);
+  });
+
+  it('tells the screen how many hearts the island starts with, from its own rules', async () => {
+    expect((await service.open(session('bob'), DAY1)).island.hearts).toBe(2);
+    await store.pinIslandRules(DAY4, { twist: 'none', config: { ...configFor('none'), hearts: 4 } });
+    const snapshot = await service.open(session('ann', during(DAY4)), DAY4);
+    expect(snapshot.island).toMatchObject({ twist: 'none', hearts: 4 });
+    expect((await service.card(DAY4, during(DAY4), null)).island.hearts).toBe(4);
   });
 
   it('pins the day\'s rules when an island is first opened', async () => {

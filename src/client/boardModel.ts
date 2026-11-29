@@ -84,3 +84,19 @@ export function sideBySide(cells: readonly Cell[], spacing = 14): number[] {
     return (sharing.indexOf(index) - (sharing.length - 1) / 2) * spacing;
   });
 }
+
+/** A square in words, for a screen reader: what is on it, who is there, and whether the player can go. */
+export function squareLabel(model: CellModel, fog: boolean): string {
+  if (model.storm) return `${model.label}. In the storm.`;
+  const parts = [model.label];
+  if (model.last) parts.push('The last square');
+  if (model.ground > 0) parts.push(`${model.ground} gear on the ground`);
+  if (model.crateNow !== null) parts.push(`Crate of ${model.crateNow} lands this move`);
+  if (model.crateNext !== null) parts.push(`Crate of ${model.crateNext} lands next move`);
+  if (model.others > 0) {
+    const crowd = `${model.others} player${model.others === 1 ? '' : 's'} here`;
+    parts.push(fog || model.strongest === null ? crowd : `${crowd}, strongest has ${model.strongest}`);
+  }
+  if (model.legal) parts.push('You can move here');
+  return `${parts.join('. ')}.`;
+}

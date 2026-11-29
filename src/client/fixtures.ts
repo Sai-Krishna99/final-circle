@@ -35,7 +35,7 @@ export function runAfter(rounds: number, overrides: Partial<RunSnapshot> = {}, r
     state = result.state;
   }
   return {
-    island: { id: '2026-12-04', number: 4, name: 'Stone Strand', twist: 'heavy-drop', lastSquare: island.lastSquare },
+    island: { id: '2026-12-04', number: 4, name: 'Stone Strand', twist: 'heavy-drop', lastSquare: island.lastSquare, hearts: config.hearts },
     practice: false,
     coach: false,
     seats: SEATS,

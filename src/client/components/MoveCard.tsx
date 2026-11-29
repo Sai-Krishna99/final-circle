@@ -21,7 +21,7 @@ export const MoveCard = ({ snapshot, selected }: MoveCardProps) => {
   if (selected !== null) {
     const intel = squareIntel(board, selected);
     return (
-      <div className="fc-card">
+      <div className="fc-card" aria-live="polite">
         <span className="fc-cap">{intel.title}</span>
         <p className="fc-lead">{intel.gear}</p>
         <p className="fc-line">{intel.crowd}</p>
@@ -32,7 +32,7 @@ export const MoveCard = ({ snapshot, selected }: MoveCardProps) => {
 
   if (lastRound) {
     return (
-      <div className="fc-card">
+      <div className="fc-card" aria-live="polite">
         <RoundCard view={lastRound} seats={seats} ahead={briefing(board)} coach={coach ? coachLine(board, false) : null} />
       </div>
     );
@@ -40,7 +40,7 @@ export const MoveCard = ({ snapshot, selected }: MoveCardProps) => {
 
   const [lead, ...rest] = briefing(board);
   return (
-    <div className="fc-card">
+    <div className="fc-card" aria-live="polite">
       <span className="fc-cap">{roundLabel(board.round)}</span>
       <p className="fc-lead">{lead}</p>
       <ul className="fc-list">

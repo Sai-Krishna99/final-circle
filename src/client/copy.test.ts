@@ -159,7 +159,7 @@ describe('squareIntel', () => {
 describe('result explanations', () => {
   const board = boardView({ ...newMatch(flatIsland(), smallConfig(4)), round: 5, position: [24, 24, 24, 24] }, 0);
   const snap = (rounds: RoundView[], result: Partial<RunOutcome>): RunSnapshot => ({
-    island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none', lastSquare: 24 },
+    island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none', lastSquare: 24, hearts: 2 },
     practice: false,
     coach: false,
     seats,
@@ -283,7 +283,7 @@ describe('small labels', () => {
 
   it('labels the start button for each visitor', () => {
     const card = (overrides: Partial<StartCard>): StartCard => ({
-      island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none', lastSquare: 24 },
+      island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none', lastSquare: 24, hearts: 2 },
       played: 0,
       loggedIn: true,
       yours: null,

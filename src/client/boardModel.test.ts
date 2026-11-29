@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newMatch, type MatchState } from '../shared/engine/match';
 import { flatIsland, smallConfig } from '../shared/engine/testing';
 import { boardView } from '../shared/view';
-import { bearing, cellModels, centre, sideBySide } from './boardModel';
+import { bearing, cellModels, centre, sideBySide, squareLabel } from './boardModel';
 
 const crates = [
   { round: 2, cell: 23, gear: 4 },
@@ -97,5 +97,26 @@ describe('sideBySide', () => {
   it('sets markers that share a square next to each other, in order', () => {
     expect(sideBySide([10, 10, 17])).toEqual([-7, 7, 0]);
     expect(sideBySide([10, 17, 10, 10])).toEqual([-14, 0, 0, 14]);
+  });
+});
+
+describe('squareLabel', () => {
+  const cells = cellModels(board(), null, 3);
+
+  it('says what is on a square, for someone who cannot see the map', () => {
+    expect(squareLabel(cells[23]!, false)).toBe('C4. Crate of 6 lands this move. 2 players here, strongest has 5. You can move here.');
+    expect(squareLabel(cells[16]!, false)).toBe('C3. 2 gear on the ground. You can move here.');
+    expect(squareLabel(cells[12]!, false)).toBe('F2. Crate of 5 lands next move.');
+    expect(squareLabel(cells[24]!, false)).toBe('D4. 1 player here, strongest has 3. You can move here.');
+  });
+
+  it('names the last square and the storm', () => {
+    expect(squareLabel(cells[18]!, false)).toBe('E3. The last square. You can move here.');
+    expect(squareLabel(cells[0]!, false)).toBe('A1. In the storm.');
+  });
+
+  it('gives only the count under fog', () => {
+    const foggy = cellModels(board({}, true), null, 3);
+    expect(squareLabel(foggy[23]!, true)).toBe('C4. Crate of 6 lands this move. 2 players here. You can move here.');
   });
 });

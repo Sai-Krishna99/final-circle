@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { configFor } from '../../shared/engine/config';
 import type { ResultsView, RunSnapshot } from '../../shared/protocol';
 import { TWIST_INFO } from '../../shared/twists';
 import { leaderLine, nextIslandIn, nextTimeLine, ordinal, todayLabel, whyLine } from '../copy';
@@ -28,7 +27,7 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, 
   const { outcome, island, seats } = snapshot;
   if (!outcome) return null;
 
-  const fullHearts = Math.max(configFor(island.twist).hearts, outcome.hearts);
+  const fullHearts = Math.max(island.hearts, outcome.hearts);
   const me = seats[0]?.name;
   const today = results?.today ?? null;
   const canComment = !snapshot.practice && results !== null && results.yours !== null;

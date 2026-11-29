@@ -52,7 +52,7 @@ const LEADERBOARD_SIZE = 20;
 const WINNER_SEARCH = 100;
 
 function summaryOf(daily: DailyIsland): IslandSummary {
-  return { id: daily.id, number: daily.number, name: daily.name, twist: daily.twist, lastSquare: daily.island.lastSquare };
+  return { id: daily.id, number: daily.number, name: daily.name, twist: daily.twist, lastSquare: daily.island.lastSquare, hearts: daily.config.hearts };
 }
 
 function seatName(seat: Seat, run: RunRecord): SeatName {

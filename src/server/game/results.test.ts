@@ -26,7 +26,7 @@ describe('results', () => {
   it('shows the leaderboard but not the landings to someone who has not played', async () => {
     await playMany(3);
     const results = await service.results(session('newcomer'), DAY1);
-    expect(results.island).toEqual({ id: DAY1, number: 1, name: dailyIsland(keyedWith('test-secret'), DAY1).name, twist: 'none', lastSquare: dailyIsland(keyedWith('test-secret'), DAY1).island.lastSquare });
+    expect(results.island).toEqual({ id: DAY1, number: 1, name: dailyIsland(keyedWith('test-secret'), DAY1).name, twist: 'none', lastSquare: dailyIsland(keyedWith('test-secret'), DAY1).island.lastSquare, hearts: 2 });
     expect(results.played).toBe(3);
     expect(results.leaderboard).toHaveLength(3);
     expect(results.yours).toBeNull();

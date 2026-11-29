@@ -25,6 +25,19 @@ describe('game screen', () => {
     expect(count(markup, 'class="fc-cell')).toBe(49);
   });
 
+  it('describes each square in words and announces the card when it changes', () => {
+    const markup = game(runAfter(2));
+    expect(markup).toMatch(/aria-label="[A-G][1-7]\. [^"]*You can move here\."/);
+    expect(markup).toMatch(/aria-label="[A-G][1-7]\. In the storm\."/);
+    expect(markup).toContain('class="fc-card" aria-live="polite"');
+  });
+
+  it('draws as many heart slots as the island starts with', () => {
+    const snapshot = runAfter(1);
+    const markup = game({ ...snapshot, island: { ...snapshot.island, hearts: 4 } });
+    expect(markup).toMatch(/aria-label="\d of 4 hearts left"/);
+  });
+
   it('describes the selected square and names the move on the button', () => {
     const snapshot = runAfter(2);
     const target = snapshot.board.legal[0] as number;
@@ -222,7 +235,7 @@ describe('result screen', () => {
 
 describe('start card', () => {
   const card = (overrides: Partial<StartCard> = {}): StartCard => ({
-    island: { id: '2026-12-04', number: 4, name: 'Stone Strand', twist: 'heavy-drop', lastSquare: 18 },
+    island: { id: '2026-12-04', number: 4, name: 'Stone Strand', twist: 'heavy-drop', lastSquare: 18, hearts: 2 },
     played: 17,
     loggedIn: true,
     yours: null,

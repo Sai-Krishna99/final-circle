@@ -1,4 +1,4 @@
-import { LAST_ROUND, configFor } from '../../shared/engine/config';
+import { LAST_ROUND } from '../../shared/engine/config';
 import type { Cell } from '../../shared/engine/grid';
 import type { RunSnapshot } from '../../shared/protocol';
 import { TWIST_INFO } from '../../shared/twists';
@@ -25,7 +25,7 @@ export const GameScreen = ({ snapshot, selected, busy, error, onSelect, onConfir
   const target = board.round === LAST_ROUND ? board.lastSquare : selected;
   const lastRound = rounds.at(-1);
   const mine = lastRound?.roster.find((entry) => entry.seat === 0);
-  const fullHearts = Math.max(configFor(island.twist).hearts, board.you.hearts);
+  const fullHearts = Math.max(island.hearts, board.you.hearts);
 
   return (
     <main className={snapshot.coach ? 'fc-game coached' : 'fc-game'}>

@@ -11,6 +11,8 @@ export interface IslandSummary {
   twist: TwistId;
   /** Marked on the map from the start, so it is no secret. */
   lastSquare: Cell;
+  /** Hearts every player starts with, under this island's own rules. */
+  hearts: number;
 }
 
 export interface SeatName {

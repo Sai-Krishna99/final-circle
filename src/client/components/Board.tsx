@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { type Cell } from '../../shared/engine/grid';
 import type { BoardView } from '../../shared/view';
-import { bearing, cellModels, centre } from '../boardModel';
+import { bearing, cellModels, centre, squareLabel } from '../boardModel';
 import type { BoardMotion } from '../motion';
 import { pinSpot } from '../pins';
 import { IslandMap } from './IslandMap';
@@ -56,7 +56,7 @@ export const Board = ({ board, seed, selected, motion, clash, onSelect }: BoardP
             key={cell.cell}
             type="button"
             disabled={!cell.legal}
-            aria-label={`${cell.label}${cell.legal ? ', you can go here' : cell.storm ? ', in the storm' : ''}`}
+            aria-label={squareLabel(cell, board.fog)}
             aria-pressed={cell.selected}
             onClick={() => onSelect(cell.cell)}
             className={`fc-cell${cell.legal ? ' legal' : ''}${cell.selected ? ' selected' : ''}`}
