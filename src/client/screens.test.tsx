@@ -144,7 +144,7 @@ describe('how it works', () => {
   it('is offered on the result screen too', () => {
     const finished = runAfter(5, { outcome: { place: 2, shared: false, players: 6, gear: 4, hearts: 1, winners: [1] } });
     const result = (help: boolean): string =>
-      renderToStaticMarkup(<ResultScreen snapshot={finished} results={null} busy={false} error={null} now={0} help={help} onHelp={noop} onPractice={noop} onOpen={noop} onComment={noop} />);
+      renderToStaticMarkup(<ResultScreen snapshot={finished} results={null} busy={false} error={null} now={0} help={help} onHelp={noop} sound={false} onSound={noop} onPractice={noop} onOpen={noop} onComment={noop} />);
     expect(result(false)).toContain('aria-label="How it works"');
     expect(result(false)).not.toContain('role="dialog"');
     expect(result(true)).toContain('role="dialog"');
@@ -153,6 +153,16 @@ describe('how it works', () => {
 });
 
 describe('the sound button', () => {
+  it('is on the result screen as well, so it can be found after a run', () => {
+    const finished = runAfter(5, { outcome: { place: 2, shared: false, players: 6, gear: 4, hearts: 1, winners: [1] } });
+    const result = (sound: boolean): string =>
+      renderToStaticMarkup(
+        <ResultScreen snapshot={finished} results={null} busy={false} error={null} now={0} help={false} onHelp={noop} sound={sound} onSound={noop} onPractice={noop} onOpen={noop} onComment={noop} />,
+      );
+    expect(result(false)).toMatch(/aria-label="Sound" aria-pressed="false"/);
+    expect(result(true)).toMatch(/aria-label="Sound" aria-pressed="true"/);
+  });
+
   it('keeps one name and reports whether it is on', () => {
     const off = game(runAfter(1));
     expect(off).toMatch(/aria-label="Sound" aria-pressed="false"/);
@@ -178,7 +188,7 @@ describe('result screen', () => {
   };
   const now = Date.parse('2026-12-04T17:48:00Z');
   const screen = (snapshot: RunSnapshot, loaded: ResultsView | null, error: string | null = null): string =>
-    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} help={false} onHelp={noop} onPractice={noop} onOpen={noop} onComment={noop} />);
+    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} help={false} onHelp={noop} sound={false} onSound={noop} onPractice={noop} onOpen={noop} onComment={noop} />);
 
   it('gives the place, the reason and something to try', () => {
     const markup = screen(finished, results);
@@ -281,7 +291,7 @@ describe('result screen', () => {
   });
 
   it('keeps each button\'s own name while something is in progress', () => {
-    const markup = renderToStaticMarkup(<ResultScreen snapshot={finished} results={results} busy error={null} now={now} help={false} onHelp={noop} onPractice={noop} onOpen={noop} onComment={noop} />);
+    const markup = renderToStaticMarkup(<ResultScreen snapshot={finished} results={results} busy error={null} now={now} help={false} onHelp={noop} sound={false} onSound={noop} onPractice={noop} onOpen={noop} onComment={noop} />);
     expect(markup).toContain('Play again (practice)');
     expect(markup).toContain('Post result as comment');
     expect(markup).not.toContain('Working');
@@ -306,7 +316,8 @@ describe('result screen', () => {
 
   it('labels a practice run and offers another', () => {
     const markup = screen({ ...finished, practice: true }, results);
-    expect(markup).toContain('Practice run');
+    expect(markup).toContain('Heavy drop · Practice');
+    expect(screen(finished, results)).not.toContain('Practice');
     expect(markup).toContain('Play again (practice)');
   });
 });

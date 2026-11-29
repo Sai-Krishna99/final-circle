@@ -11,7 +11,7 @@ import {
 } from '../copy';
 import { HelpSheet } from './HelpSheet';
 import { ResultReview, type ReviewView } from './ResultReview';
-import { Heart } from './icons';
+import { Heart, Speaker } from './icons';
 
 type ResultScreenProps = {
   snapshot: RunSnapshot;
@@ -23,6 +23,9 @@ type ResultScreenProps = {
   /** The "How it works" sheet is open. */
   help: boolean;
   onHelp: (open: boolean) => void;
+  /** Sound is on. It is off until the player turns it on. */
+  sound: boolean;
+  onSound: (on: boolean) => void;
   onPractice: () => void;
   /** Opens a Reddit address: today's post, or the player's own comment. */
   onOpen: (url: string) => void;
@@ -41,6 +44,8 @@ export const ResultScreen = ({
   now,
   help,
   onHelp,
+  sound,
+  onSound,
   onPractice,
   onOpen,
   onComment,
@@ -71,13 +76,11 @@ export const ResultScreen = ({
           <div className="fc-title">
             <span className="fc-cap">
               Island {island.number} · {TWIST_INFO[island.twist].label}
+              {snapshot.practice ? ' · Practice' : ''}
             </span>
             <h1 className="fc-name">{island.name}</h1>
           </div>
           <div className="fc-head-tools">
-            <span className="fc-cap fc-tag">
-              {snapshot.practice ? 'Practice run' : 'Official run'}
-            </span>
             <button
               ref={helpButton}
               type="button"
@@ -87,6 +90,15 @@ export const ResultScreen = ({
               onClick={() => onHelp(true)}
             >
               ?
+            </button>
+            <button
+              type="button"
+              className="fc-tool small"
+              aria-label="Sound"
+              aria-pressed={sound}
+              onClick={() => onSound(!sound)}
+            >
+              <Speaker on={sound} />
             </button>
           </div>
         </header>

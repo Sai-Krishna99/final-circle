@@ -143,6 +143,8 @@ export const App = () => {
         now={seenAt}
         help={help}
         onHelp={setHelp}
+        sound={sound}
+        onSound={toggleSound}
         onPractice={() => void show(() => getRun(true), true)}
         onOpen={navigateTo}
         onComment={() => void comment()}

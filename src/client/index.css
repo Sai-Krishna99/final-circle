@@ -761,12 +761,6 @@ body {
   --side: clamp(150px, min(58vw, 100dvh - 490px), 252px);
   overflow-y: auto;
 }
-.fc-tag {
-  flex: none;
-  border: 1.5px solid var(--ink2);
-  border-radius: 3px;
-  padding: 4px 6px;
-}
 .fc-outcome {
   display: flex;
   flex-direction: column;

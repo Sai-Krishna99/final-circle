@@ -70,7 +70,7 @@ An old post is never a dead end. It keeps its own island for good, and anyone wh
 
 - Works in light and dark, at phone width first, with no scrolling inside the post.
 - Coaching lines appear during your first official run only. A "How it works" sheet is one tap away during a run and on the result, and never required.
-- Sound is off until you turn it on. All sounds are synthesised; nothing is downloaded.
+- Sound is off until you turn it on with the speaker button, during a run or on the result. All sounds are synthesised; nothing is downloaded.
 - Every square is described in words for screen readers, controls have a visible keyboard focus, and motion is switched off for people who ask their device to reduce it.
 
 ## How it is built
