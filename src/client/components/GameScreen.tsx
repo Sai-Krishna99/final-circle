@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { LAST_ROUND } from '../../shared/engine/config';
 import type { Cell } from '../../shared/engine/grid';
 import type { RunSnapshot } from '../../shared/protocol';
@@ -29,6 +30,7 @@ type GameScreenProps = {
 export const GameScreen = ({ snapshot, selected, busy, error, help, sound, onSelect, onConfirm, onHelp, onSound }: GameScreenProps) => {
   const { board, island, rounds } = snapshot;
   const motion = useBoardMotion(board);
+  const helpButton = useRef<HTMLButtonElement>(null);
   const target = board.round === LAST_ROUND ? board.lastSquare : selected;
   const lastRound = rounds.at(-1);
   const mine = lastRound?.roster.find((entry) => entry.seat === 0);
@@ -97,7 +99,7 @@ export const GameScreen = ({ snapshot, selected, busy, error, help, sound, onSel
       {error ? <p className="fc-error">{error}</p> : null}
       <MoveCard snapshot={snapshot} selected={board.round === LAST_ROUND ? null : selected} />
       <div className="fc-actions">
-        <button type="button" className="fc-tool" aria-label="How it works" aria-expanded={help} onClick={() => onHelp(true)}>
+        <button ref={helpButton} type="button" className="fc-tool" aria-label="How it works" aria-expanded={help} onClick={() => onHelp(true)}>
           ?
         </button>
         <button
@@ -114,7 +116,16 @@ export const GameScreen = ({ snapshot, selected, busy, error, help, sound, onSel
           <Speaker on={sound} />
         </button>
       </div>
-      {help ? <HelpSheet island={island} onClose={() => onHelp(false)} /> : null}
+      {help ? (
+        <HelpSheet
+          island={island}
+          onClose={() => {
+            onHelp(false);
+            // Back to where the sheet was opened from, for keyboard and screen-reader users.
+            helpButton.current?.focus();
+          }}
+        />
+      ) : null}
     </main>
   );
 };
