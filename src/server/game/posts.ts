@@ -58,7 +58,8 @@ export async function createDailyPost(deps: PostDeps, now: number, force = false
   // The post exists from here on. If this fails the claim is kept, so it is never posted twice;
   // `islandForPost` gives the post its island the first time it is opened.
   await deps.store.setPostIsland(postId, islandId);
-  await deps.store.setIslandPost(islandId, postId);
+  // Older islands link to this post. If recording it fails, `islandForPost` records it when the post is opened.
+  await deps.store.setIslandPost(islandId, postId).catch((error: unknown) => console.error('The island\'s post could not be recorded:', error));
   // Results are replies to one stickied comment. Without it they go on the post itself, so a failure here costs nothing else.
   try {
     await deps.store.setPostThread(postId, await deps.startThread(postId, THREAD_TEXT));
@@ -68,13 +69,16 @@ export async function createDailyPost(deps: PostDeps, now: number, force = false
   return { postId, islandId, created: true };
 }
 
-/** The island a post shows. A post nobody recorded an island for is given today's, for good. */
+/** The island a post shows. A post nobody recorded an island for is given today's, for good. An island with no recorded post takes this one. */
 export async function islandForPost(store: GameStore, postId: string, now: number): Promise<string> {
-  const recorded = await store.getPostIsland(postId);
-  if (recorded) return recorded;
-  const today = islandIdAt(now);
-  await store.setPostIsland(postId, today);
-  return today;
+  let islandId = await store.getPostIsland(postId);
+  if (!islandId) {
+    islandId = islandIdAt(now);
+    await store.setPostIsland(postId, islandId);
+  }
+  // A post made before islands recorded their post, or whose record failed, is recorded when it is opened.
+  if (!(await store.getIslandPost(islandId))) await store.setIslandPost(islandId, postId);
+  return islandId;
 }
 
 export function flairText(daily: { number: number }): string {
@@ -93,8 +97,8 @@ async function closeAndAward(deps: PostDeps & { service: GameService }, islandId
     const first = await deps.store.pinFirstIsland(islandId);
     await deps.setFlair(winner.username, flairText(dailyIsland(deps.keyed, islandId, rules, first)));
   } catch (error) {
-    await deps.store.releaseFlair(islandId);
     console.error('The winner\'s flair could not be set:', error);
+    await deps.store.releaseFlair(islandId).catch((failure: unknown) => console.error('The flair claim could not be released:', failure));
   }
 }
 

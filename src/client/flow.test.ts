@@ -57,18 +57,25 @@ describe('resultsFor', () => {
 });
 
 describe('postOnce', () => {
-  it('finishes quietly when the comment is posted', async () => {
+  const refused = async (): Promise<void> => {
+    throw new ApiFailure('state', 'You have already posted this result.');
+  };
+
+  it('finishes quietly when the comment is posted, without asking again', async () => {
     let posts = 0;
-    await postOnce(async () => { posts++; });
+    let checks = 0;
+    await postOnce(async () => { posts++; }, async () => { checks++; return true; });
     expect(posts).toBe(1);
+    expect(checks).toBe(0);
   });
 
-  it('treats a result that is already posted as posted', async () => {
-    await expect(postOnce(async () => { throw new ApiFailure('state', 'You have already posted this result.'); })).resolves.toBeUndefined();
+  it('treats a refusal as posted only when the server confirms the comment exists', async () => {
+    await expect(postOnce(refused, async () => true)).resolves.toBeUndefined();
+    await expect(postOnce(refused, async () => false)).rejects.toThrow('You have already posted this result.');
   });
 
   it('passes on any other failure, so the player can try again', async () => {
-    await expect(postOnce(async () => { throw new ApiFailure('server', 'Something went wrong. Try again.'); })).rejects.toThrow('Something went wrong. Try again.');
-    await expect(postOnce(async () => { throw new Error('offline'); })).rejects.toThrow('offline');
+    await expect(postOnce(async () => { throw new ApiFailure('server', 'Something went wrong. Try again.'); }, async () => true)).rejects.toThrow('Something went wrong. Try again.');
+    await expect(postOnce(async () => { throw new Error('offline'); }, async () => true)).rejects.toThrow('offline');
   });
 });

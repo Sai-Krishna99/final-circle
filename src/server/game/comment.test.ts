@@ -33,6 +33,10 @@ describe('resultComment', () => {
     expect(resultComment(entry({ streak: 0 }))).not.toContain('Streak');
   });
 
+  it('keeps underscores in a username from turning into markdown', () => {
+    expect(resultComment(entry({ username: '_salt_marsh_' }))).toContain('**\\_salt\\_marsh\\_** finished 3rd');
+  });
+
   it('never names a square', () => {
     for (const text of [resultComment(entry()), resultComment(entry({ place: 1 })), THREAD_TEXT]) expect(text).not.toMatch(/\b[A-G][1-7]\b/);
   });

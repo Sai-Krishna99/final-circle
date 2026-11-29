@@ -114,7 +114,7 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, 
       <footer className="fc-foot">
         <div className="fc-foot-actions">
           <button type="button" className="fc-btn2" disabled={busy} onClick={onPractice}>
-            {busy ? 'Working…' : snapshot.practice ? 'Practise again' : 'Practise this island'}
+            {snapshot.practice ? 'Practise again' : 'Practise this island'}
           </button>
           {canComment ? (
             <button type="button" className="fc-btn2" disabled={busy || results.commented} onClick={onComment}>

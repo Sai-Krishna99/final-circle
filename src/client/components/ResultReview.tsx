@@ -16,9 +16,9 @@ type ResultReviewProps = {
 };
 
 const VIEWS: { view: ReviewView; short: string; full: string }[] = [
-  { view: 'route', short: 'Yours', full: 'Your route' },
-  { view: 'winner', short: 'Winner', full: 'Winner\'s route' },
-  { view: 'landings', short: 'Landed', full: 'Where everyone landed' },
+  { view: 'route', short: 'Yours', full: 'Yours: your route' },
+  { view: 'winner', short: 'Winner', full: 'Winner: the winner\'s route' },
+  { view: 'landings', short: 'Landed', full: 'Landed: where everyone landed' },
 ];
 
 const at = (cell: Cell) => ({ left: `${centre(cell).x}%`, top: `${centre(cell).y}%` });
@@ -81,7 +81,7 @@ export const ResultReview = ({ snapshot, landings, view, onView }: ResultReviewP
             ))}
           </div>
         ) : null}
-        {rival ? <p className="fc-small">{winnerLine(snapshot)}</p> : null}
+        {rival ? <p className="fc-small fc-one-line">{winnerLine(snapshot)}</p> : null}
         <ul className="fc-steps">
           {counts ? (
             <li>

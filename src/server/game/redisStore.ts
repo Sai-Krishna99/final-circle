@@ -200,7 +200,7 @@ export class RedisStore implements GameStore {
   }
 
   async hasCommented(islandId: string, userId: string): Promise<boolean> {
-    return (await this.redis.get(keys.commented(islandId, userId))) !== undefined;
+    return Boolean(await this.redis.get(keys.commented(islandId, userId)));
   }
 
   async setPostThread(postId: string, commentId: string): Promise<void> {

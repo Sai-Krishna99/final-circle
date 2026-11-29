@@ -56,7 +56,7 @@ export const Board = ({ board, seed, selected, motion, clash, onSelect }: BoardP
             key={cell.cell}
             type="button"
             disabled={!cell.legal}
-            aria-label={squareLabel(cell, board.fog)}
+            aria-label={squareLabel(cell, board)}
             aria-pressed={cell.selected}
             onClick={() => onSelect(cell.cell)}
             className={`fc-cell${cell.legal ? ' legal' : ''}${cell.selected ? ' selected' : ''}`}

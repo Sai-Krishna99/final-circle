@@ -43,7 +43,7 @@ export const App = () => {
     setBusy(true);
     setError(null);
     try {
-      await postOnce(postResult);
+      await postOnce(postResult, async () => (await getResults()).commented);
       setResults((shown) => (shown ? { ...shown, commented: true } : shown));
     } catch (failure) {
       setError(messageOf(failure));

@@ -127,20 +127,20 @@ describe('result screen', () => {
 
   it('draws the route, and offers the landing map once it is known', () => {
     const markup = screen(finished, results);
-    expect(markup).toContain('aria-label="Your route"');
-    expect(markup).toContain('aria-label="Where everyone landed"');
+    expect(markup).toContain('aria-label="Yours: your route"');
+    expect(markup).toContain('aria-label="Landed: where everyone landed"');
     expect(count(markup, 'class="fc-stop')).toBeGreaterThan(0);
-    expect(screen(finished, { ...results, landings: null })).not.toContain('Where everyone landed');
+    expect(screen(finished, { ...results, landings: null })).not.toContain('where everyone landed');
   });
 
   it('offers the winner\'s route only when someone else won', () => {
     const stops = [10, 11, 18, 17, finished.board.lastSquare].map((cell, round) => ({ cell, gear: round * 2 }));
     const beaten = { ...finished, winner: { seat: 1, stops } };
-    expect(screen(finished, results)).not.toContain('Winner&#x27;s route');
+    expect(screen(finished, results)).not.toContain('winner&#x27;s route');
     const markup = screen(beaten, results);
-    expect(markup).toContain('aria-label="Your route"');
-    expect(markup).toContain('aria-label="Winner&#x27;s route"');
-    expect(markup).toContain('aria-label="Where everyone landed"');
+    expect(markup).toContain('aria-label="Yours: your route"');
+    expect(markup).toContain('aria-label="Winner: the winner&#x27;s route"');
+    expect(markup).toContain('aria-label="Landed: where everyone landed"');
     expect(count(markup, 'class="fc-view"') + count(markup, 'class="fc-view on"')).toBe(3);
   });
 
@@ -155,7 +155,7 @@ describe('result screen', () => {
     const markup = renderToStaticMarkup(<ResultReview snapshot={beaten} landings={results.landings} view="winner" onView={noop} />);
     expect(count(markup, 'class="fc-stop rival"')).toBe(5);
     expect(count(markup, 'class="fc-leg rival"')).toBeGreaterThanOrEqual(3);
-    expect(markup).toContain('ann won with 8 gear.');
+    expect(markup).toContain('<p class="fc-small fc-one-line">Match winner: ann</p>');
     expect(markup).toContain('8 gear');
     const landed = renderToStaticMarkup(<ResultReview snapshot={beaten} landings={results.landings} view="landings" onView={noop} />);
     expect(landed).toContain('busiest');
@@ -214,6 +214,13 @@ describe('result screen', () => {
     expect(posted).toContain('Posted to the comments');
     expect(posted).not.toContain('Post result as comment');
     expect(posted).toMatch(/<button[^>]*disabled=""[^>]*>Posted to the comments/);
+  });
+
+  it('keeps each button\'s own name while something is in progress', () => {
+    const markup = renderToStaticMarkup(<ResultScreen snapshot={finished} results={results} busy error={null} now={now} onPractice={noop} onToday={noop} onComment={noop} />);
+    expect(markup).toContain('Practise this island');
+    expect(markup).toContain('Post result as comment');
+    expect(markup).not.toContain('Working');
   });
 
   it('does not offer a comment for a practice run or without the leaderboard', () => {

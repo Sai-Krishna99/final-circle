@@ -86,7 +86,7 @@ export function sideBySide(cells: readonly Cell[], spacing = 14): number[] {
 }
 
 /** A square in words, for a screen reader: what is on it, who is there, and whether the player can go. */
-export function squareLabel(model: CellModel, fog: boolean): string {
+export function squareLabel(model: CellModel, board: BoardView): string {
   if (model.storm) return `${model.label}. In the storm.`;
   const parts = [model.label];
   if (model.last) parts.push('The last square');
@@ -95,8 +95,8 @@ export function squareLabel(model: CellModel, fog: boolean): string {
   if (model.crateNext !== null) parts.push(`Crate of ${model.crateNext} lands next move`);
   if (model.others > 0) {
     const crowd = `${model.others} player${model.others === 1 ? '' : 's'} here`;
-    parts.push(fog || model.strongest === null ? crowd : `${crowd}, strongest has ${model.strongest}`);
+    parts.push(board.fog || model.strongest === null ? crowd : `${crowd}, strongest has ${model.strongest} gear`);
   }
-  if (model.legal) parts.push('You can move here');
+  if (model.legal) parts.push(board.round === 0 ? 'You can land here' : 'You can move here');
   return `${parts.join('. ')}.`;
 }

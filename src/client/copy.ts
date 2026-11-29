@@ -239,13 +239,12 @@ export function routeSteps(snapshot: RunSnapshot): { tag: string; where: string;
   return steps;
 }
 
-/** Who won the match, when it was not the player alone. */
+/** Who won the player's match, when it was not the player alone. Short enough for one line beside the map. */
 export function winnerLine(snapshot: RunSnapshot): string | null {
   const { winner, outcome, seats } = snapshot;
-  const gear = winner?.stops.at(-1)?.gear;
-  if (!winner || !outcome || gear === undefined) return null;
-  const name = seats[winner.seat]?.name ?? 'The winner';
-  return outcome.winners.length > 1 ? `${name} shared first place with ${gear} gear.` : `${name} won with ${gear} gear.`;
+  if (!winner || !outcome) return null;
+  const name = seats[winner.seat]?.name ?? 'another player';
+  return `${outcome.winners.length > 1 ? 'Joint winner' : 'Match winner'}: ${name}`;
 }
 
 /** The winner's route, one line per round: where they stood and the gear they held afterwards. */

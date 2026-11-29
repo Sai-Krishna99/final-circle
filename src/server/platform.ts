@@ -26,7 +26,8 @@ export async function submitUserComment(parentId: string, text: string): Promise
 /** Posts the app's stickied results comment on a post and returns its id. */
 export async function startThread(postId: string, text: string): Promise<string> {
   const comment = await reddit.submitComment({ id: postId as `t3_${string}`, text });
-  await comment.distinguish(true);
+  // The thread is still the thread if it cannot be pinned, so its id is kept either way.
+  await comment.distinguish(true).catch((error: unknown) => console.error('The results thread could not be pinned:', error));
   return comment.id;
 }
 

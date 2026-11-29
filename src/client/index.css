@@ -789,6 +789,10 @@ body {
 .fc-view:first-child {
   border-left: 0;
 }
+.fc-view:focus-visible {
+  outline: 2px solid var(--you);
+  outline-offset: -3px;
+}
 .fc-view.on {
   background: var(--ink);
   color: var(--ground);
@@ -842,9 +846,16 @@ body {
   font: 700 13px/1 var(--label);
   color: var(--ink2);
 }
+.fc-one-line {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* A link that reads as text: used for the way to today's island. */
 .fc-link {
   appearance: none;
+  align-self: flex-start;
   min-height: 32px;
   padding: 0;
   border: 0;

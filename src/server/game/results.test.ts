@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { closesAt, dailyIsland, keyedWith } from './daily';
 import { MemoryStore } from './memoryStore';
 import { GameService, RunStateError } from './service';
-import { DAY1, during, greedy, playOut, session } from './serviceTesting';
+import { resultComment } from './comment';
+import { DAY1, DAY2, during, greedy, playOut, reckless, session } from './serviceTesting';
 import { boardScore, type RouteRecord } from './store';
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -154,12 +155,31 @@ describe('posting a result as a comment', () => {
     expect(posted).toHaveLength(1);
   });
 
-  it('never posts a practice run, and says nothing to someone who has not played', async () => {
-    await playOut(service, session('ann'), DAY1, greedy);
-    await playOut(service, session('ann', during(DAY1, 2)), DAY1, greedy, true);
+  it('posts the official result, never a practice run', async () => {
+    const official = await playOut(service, session('ann'), DAY1, greedy);
+    const practice = await playOut(service, session('ann', during(DAY1, 2)), DAY1, reckless, true);
+    expect(practice.outcome).not.toEqual(official.outcome);
     await service.postResult(session('ann'), DAY1, post);
-    const official = (await store.getRoute(DAY1, 't2_ann'))!;
-    expect(posted[0]).toContain(`${official.gear} gear`);
+    const { place, shared, players, gear, hearts } = official.outcome!;
+    expect(posted).toEqual([resultComment({ username: 'ann', island: official.island, place, shared, players, gear, hearts, streak: 1 })]);
     expect((await service.resultsView(session('newcomer'), DAY1)).commented).toBe(false);
+  });
+
+  it('adds the streak the player holds when they post', async () => {
+    await playOut(service, session('ann', during(DAY1)), DAY1, greedy);
+    await playOut(service, session('ann', during(DAY2)), DAY2, greedy);
+    await service.postResult(session('ann', during(DAY2)), DAY2, post);
+    expect(posted[0]).toMatch(/ Streak: 2 days\.$/);
+  });
+
+  it('reports why the comment failed even when the claim cannot be given back', async () => {
+    class Stuck extends MemoryStore {
+      override async releaseComment(): Promise<void> {
+        throw new Error('storage hiccup');
+      }
+    }
+    const stuck = new GameService(new Stuck(), 'test-secret');
+    await playOut(stuck, session('ann'), DAY1, greedy);
+    await expect(stuck.postResult(session('ann'), DAY1, async () => { throw new Error('reddit is down'); })).rejects.toThrow('reddit is down');
   });
 });

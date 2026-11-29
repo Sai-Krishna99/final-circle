@@ -104,19 +104,27 @@ describe('squareLabel', () => {
   const cells = cellModels(board(), null, 3);
 
   it('says what is on a square, for someone who cannot see the map', () => {
-    expect(squareLabel(cells[23]!, false)).toBe('C4. Crate of 6 lands this move. 2 players here, strongest has 5. You can move here.');
-    expect(squareLabel(cells[16]!, false)).toBe('C3. 2 gear on the ground. You can move here.');
-    expect(squareLabel(cells[12]!, false)).toBe('F2. Crate of 5 lands next move.');
-    expect(squareLabel(cells[24]!, false)).toBe('D4. 1 player here, strongest has 3. You can move here.');
+    expect(squareLabel(cells[23]!, board())).toBe('C4. Crate of 6 lands this move. 2 players here, strongest has 5 gear. You can move here.');
+    expect(squareLabel(cells[16]!, board())).toBe('C3. 2 gear on the ground. You can move here.');
+    expect(squareLabel(cells[12]!, board())).toBe('F2. Crate of 5 lands next move.');
+    expect(squareLabel(cells[24]!, board())).toBe('D4. 1 player here, strongest has 3 gear. You can move here.');
   });
 
   it('names the last square and the storm', () => {
-    expect(squareLabel(cells[18]!, false)).toBe('E3. The last square. You can move here.');
-    expect(squareLabel(cells[0]!, false)).toBe('A1. In the storm.');
+    expect(squareLabel(cells[18]!, board())).toBe('E3. The last square. You can move here.');
+    expect(squareLabel(cells[0]!, board())).toBe('A1. In the storm.');
   });
 
   it('gives only the count under fog', () => {
-    const foggy = cellModels(board({}, true), null, 3);
-    expect(squareLabel(foggy[23]!, true)).toBe('C4. Crate of 6 lands this move. 2 players here. You can move here.');
+    const fogBoard = board({}, true);
+    const foggy = cellModels(fogBoard, null, 3);
+    expect(squareLabel(foggy[23]!, fogBoard)).toBe('C4. Crate of 6 lands this move. 2 players here. You can move here.');
+  });
+});
+
+describe('squareLabel before landing', () => {
+  it('says a square can be landed on', () => {
+    const fresh = boardView(newMatch(island, smallConfig(4)), 0);
+    expect(squareLabel(cellModels(fresh, null, null)[16]!, fresh)).toBe('C3. 2 gear on the ground. You can land here.');
   });
 });

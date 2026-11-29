@@ -228,7 +228,7 @@ describe('result explanations', () => {
   it('walks through the winner\'s route, stop by stop', () => {
     const stops = [{ cell: 2, gear: 2 }, { cell: 10, gear: 5 }, { cell: 17, gear: 5 }, { cell: 17, gear: 10 }, { cell: 24, gear: 11 }];
     const beaten = { ...snap([quiet], { place: 3, winners: [2] }), winner: { seat: 2, stops } };
-    expect(winnerLine(beaten)).toBe('House Heron won with 11 gear.');
+    expect(winnerLine(beaten)).toBe('Match winner: House Heron');
     expect(winnerSteps(beaten)).toEqual([
       { tag: 'L', where: 'C1', what: '2 gear' },
       { tag: '1', where: 'D2', what: '5 gear' },
@@ -237,7 +237,7 @@ describe('result explanations', () => {
       { tag: '▲', where: 'D4', what: '11 gear' },
     ]);
     const joint = { ...snap([quiet], { place: 1, shared: true, winners: [0, 1] }), winner: { seat: 1, stops } };
-    expect(winnerLine(joint)).toBe('ann shared first place with 11 gear.');
+    expect(winnerLine(joint)).toBe('Joint winner: ann');
     expect(winnerLine(snap([quiet], { place: 1, winners: [0] }))).toBeNull();
     expect(winnerSteps(snap([quiet], { place: 1, winners: [0] }))).toEqual([]);
   });

@@ -232,3 +232,38 @@ describe('the winner\'s flair', () => {
     expect(titles).toHaveLength(1);
   });
 });
+
+describe('storage that fails at the wrong moment', () => {
+  it('still creates the post and its thread when the island\'s post cannot be recorded', async () => {
+    class NoRecord extends MemoryStore {
+      override async setIslandPost(): Promise<void> {
+        throw new Error('storage hiccup');
+      }
+    }
+    const flaky: PostDeps = { ...deps, store: new NoRecord() };
+    expect(await createDailyPost(flaky, during(DAY1))).toEqual({ postId: 't3_post1', islandId: DAY1, created: true });
+    expect(threads).toHaveLength(1);
+  });
+
+  it('records an island\'s post the first time that post is opened, if nothing is recorded', async () => {
+    expect(await islandForPost(store, 't3_old', during(DAY1))).toBe(DAY1);
+    expect(await store.getIslandPost(DAY1)).toBe('t3_old');
+    await store.setPostIsland('t3_second', DAY1);
+    await islandForPost(store, 't3_second', during(DAY1));
+    expect(await store.getIslandPost(DAY1)).toBe('t3_old');
+  });
+
+  it('does not let a failed flair release fail the job', async () => {
+    class Stuck extends MemoryStore {
+      override async releaseFlair(): Promise<void> {
+        throw new Error('storage hiccup');
+      }
+    }
+    const stuck = new Stuck();
+    const service = new GameService(stuck, SECRET);
+    await playOut(service, session('ann', during(DAY1)), DAY1, greedy);
+    const job = { ...deps, store: stuck, service, setFlair: async () => { throw new Error('flair is switched off'); } };
+    await expect(runDailyJob(job, closesAt(DAY1) + 60_000)).resolves.toBeUndefined();
+    expect(titles).toHaveLength(1);
+  });
+});

@@ -22,10 +22,12 @@ export interface ResultEntry {
  */
 export function resultComment(entry: ResultEntry): string {
   const { island } = entry;
+  // Underscores would pair up as italics inside the bold name.
+  const name = `**${entry.username.replace(/_/g, '\\_')}**`;
   const where = `Island ${island.number}, ${island.name}${island.twist === 'none' ? '' : ` (${TWIST_INFO[island.twist].label})`}`;
   const hearts = entry.hearts === 0 ? 'no hearts left' : `${entry.hearts} heart${entry.hearts === 1 ? '' : 's'} left`;
   const streak = entry.streak >= 2 ? ` Streak: ${entry.streak} days.` : '';
-  if (entry.place === 1 && !entry.shared) return `**${entry.username}** won ${where} with ${entry.gear} gear and ${hearts}.${streak}`;
+  if (entry.place === 1 && !entry.shared) return `${name} won ${where} with ${entry.gear} gear and ${hearts}.${streak}`;
   const finish = entry.place === 1 ? 'shared 1st' : `finished ${entry.shared ? 'joint ' : ''}${ordinal(entry.place)}`;
-  return `**${entry.username}** ${finish} of ${entry.players} on ${where}: ${entry.gear} gear, ${hearts}.${streak}`;
+  return `${name} ${finish} of ${entry.players} on ${where}: ${entry.gear} gear, ${hearts}.${streak}`;
 }

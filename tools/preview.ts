@@ -13,7 +13,7 @@ import { createGameApi } from '../src/server/routes/game';
 
 const PORT = Number(process.env.PORT ?? 5180);
 const store = new MemoryStore();
-const service = new GameService(store, 'preview-secret', postId => `/splash.html?post=${postId}`);
+const service = new GameService(store, 'preview-secret', postId => `http://localhost:${PORT}/splash.html?post=${postId}`);
 const today = islandIdAt(Date.now());
 const islandId = process.env.PREVIEW_OLD ? previousIslandId(today) : today;
 if (islandId !== today) await store.setIslandPost(today, 't3_today');

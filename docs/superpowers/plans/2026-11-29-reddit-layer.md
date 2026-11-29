@@ -207,3 +207,35 @@ export function flairText(daily: { number: number }): string; // "Island 5 winne
 ## Not in this plan
 
 A "How it works" screen, sound, the README and app listing, and the remaining deferred items from plan 4 (practice marker at 360 wide, `vh` fallback, practice landing highlight, the fatal round's list of players).
+
+---
+
+## Changes after the final review
+
+The whole-branch review (2026-11-29) found no Critical, four Important and ten Minor items.
+
+**Different from the plan as written**
+
+- The address builder is passed to `GameService` (third constructor argument) and to `createGame` as part of one `reddit` object (`RedditCalls & { postUrl }`). `card` and `resultsView` keep their arguments, and `GameApiDeps` has no `postUrl`.
+- The winner is named in one line above the stops: `winnerLine` gives "Match winner: ann" or "Joint winner: ann". `winnerSteps` returns the stops only.
+- The result map is its own component, `ResultReview` (`view` and `onView` passed in). The switch's buttons are named "Yours: your route", "Winner: the winner's route", "Landed: where everyone landed".
+- `squareLabel(model, board)` takes the board, so it can say "You can land here" before landing.
+- `ordinal` lives in `src/shared/words.ts`.
+- `postOnce(post, alreadyPosted)` in `src/client/flow.ts`: a refusal counts as posted only if the server confirms it.
+- `islandForPost` also records an island's post when none is recorded, so posts made before this build still get linked to.
+
+**Fixed after the review, each test-first unless noted**
+
+- `hasCommented` treats any missing value as not commented.
+- A failed release (comment or flair) is logged and never replaces the real error or fails the daily job.
+- A failed island-post record no longer stops the post or its thread.
+- Underscores in usernames are escaped in the comment.
+- Buttons keep their names while a request runs.
+- Not testable here: `startThread` keeps the comment id when pinning fails; keyboard focus is visible on the view switch.
+
+**Still open**
+
+- The checks on Reddit in Task 7: the comment's account and its place under the pinned thread, the menu link, the today link, and flair after a day closes.
+- A claim sticks if the server dies between claiming and calling Reddit. A retry after a false failure can post twice.
+- Nothing announces a posted comment to a screen reader.
+- Light theme, real devices and 320-wide phones are unmeasured.

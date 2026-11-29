@@ -216,8 +216,8 @@ export class GameService {
         }),
       );
     } catch (error) {
-      // Nothing was posted, so let the player try again.
-      await this.store.releaseComment(islandId, session.userId);
+      // Nothing was posted, so let the player try again. The reason it failed matters more than a failed release.
+      await this.store.releaseComment(islandId, session.userId).catch((failure: unknown) => console.error('A comment claim could not be released:', failure));
       throw error;
     }
   }

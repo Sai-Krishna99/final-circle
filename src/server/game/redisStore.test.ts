@@ -126,3 +126,11 @@ describe('RedisStore under contention', () => {
     expect(claims.filter(Boolean)).toHaveLength(1);
   });
 });
+
+describe('a missing key reported as null', () => {
+  it('still reads as not commented', async () => {
+    const redis = new FakeRedis();
+    const nulls = Object.assign(Object.create(redis) as FakeRedis, { get: async () => null as unknown as undefined });
+    expect(await new RedisStore(nulls).hasCommented(ISLAND, 't2_ann')).toBe(false);
+  });
+});

@@ -22,14 +22,14 @@ export async function resultsFor(snapshot: RunSnapshot, load: () => Promise<Resu
 }
 
 /**
- * Posts the result as a comment. The server refuses a second comment for the same result; from the
- * player's side that is the same as success, so it is not an error (another tab, or a lost response).
+ * Posts the result as a comment. The server refuses a second comment for the same result (another
+ * tab, or a lost response). That counts as success only if the server confirms the comment exists.
  */
-export async function postOnce(post: () => Promise<unknown>): Promise<void> {
+export async function postOnce(post: () => Promise<unknown>, alreadyPosted: () => Promise<boolean>): Promise<void> {
   try {
     await post();
   } catch (failure) {
-    if (failure instanceof ApiFailure && failure.code === 'state') return;
+    if (failure instanceof ApiFailure && failure.code === 'state' && (await alreadyPosted())) return;
     throw failure;
   }
 }
