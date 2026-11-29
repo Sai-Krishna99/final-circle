@@ -23,6 +23,8 @@ type ResultScreenProps = {
   /** The "How it works" sheet is open. */
   help: boolean;
   onHelp: (open: boolean) => void;
+  /** Opens a message to the subreddit's moderators, from the help sheet. Null where the subreddit is not known. */
+  onReport: (() => void) | null;
   /** Sound is on. It is off until the player turns it on. */
   sound: boolean;
   onSound: (on: boolean) => void;
@@ -49,6 +51,7 @@ export const ResultScreen = ({
   onPractice,
   onOpen,
   onComment,
+  onReport,
 }: ResultScreenProps) => {
   const helpButton = useRef<HTMLButtonElement>(null);
   const [view, setView] = useState<ReviewView>('route');
@@ -228,6 +231,7 @@ export const ResultScreen = ({
       {help ? (
         <HelpSheet
           island={island}
+          onReport={onReport}
           onClose={() => {
             onHelp(false);
             helpButton.current?.focus();

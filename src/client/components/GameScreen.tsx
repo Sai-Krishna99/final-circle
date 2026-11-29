@@ -23,6 +23,8 @@ type GameScreenProps = {
   onSelect: (cell: Cell) => void;
   onConfirm: (cell: Cell) => void;
   onHelp: (open: boolean) => void;
+  /** Opens a message to the subreddit's moderators, from the help sheet. Null where the subreddit is not known. */
+  onReport: (() => void) | null;
   onSound: (on: boolean) => void;
 };
 
@@ -38,6 +40,7 @@ export const GameScreen = ({
   onConfirm,
   onHelp,
   onSound,
+  onReport,
 }: GameScreenProps) => {
   const { board, island, rounds } = snapshot;
   const motion = useBoardMotion(board);
@@ -182,6 +185,7 @@ export const GameScreen = ({
       {help ? (
         <HelpSheet
           island={island}
+          onReport={onReport}
           onClose={() => {
             onHelp(false);
             // Back to where the sheet was opened from, for keyboard and screen-reader users.

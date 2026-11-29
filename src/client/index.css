@@ -651,6 +651,12 @@ body {
 .fc-rules dd {
   margin: 0;
 }
+.fc-help-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
 .fc-btn2 {
   appearance: none;
   height: 44px;

@@ -1,6 +1,6 @@
 import './index.css';
 
-import { navigateTo } from '@devvit/web/client';
+import { context, navigateTo } from '@devvit/web/client';
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Cell } from '../shared/engine/grid';
@@ -11,7 +11,18 @@ import { GameScreen } from './components/GameScreen';
 import { ResultScreen } from './components/ResultScreen';
 import { cueFor } from './cues';
 import { postOnce, resultsFor, withRecovery } from './flow';
+import { reportUrl } from './legal';
 import { deviceStorage, readSound, writeSound } from './soundPref';
+
+/** A message to this subreddit's moderators, or null where Reddit does not say which subreddit this is (the local preview). */
+function reportProblem(): (() => void) | null {
+  try {
+    const name = context.subredditName;
+    return name ? () => navigateTo(reportUrl(name)) : null;
+  } catch {
+    return null;
+  }
+}
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'Something went wrong. Try again.';
@@ -130,6 +141,7 @@ export const App = () => {
     );
   }
 
+  const onReport = reportProblem();
   const help = helpOn === snapshot;
   const setHelp = (open: boolean): void => setHelpOn(open ? snapshot : null);
 
@@ -143,6 +155,7 @@ export const App = () => {
         now={seenAt}
         help={help}
         onHelp={setHelp}
+        onReport={onReport}
         sound={sound}
         onSound={toggleSound}
         onPractice={() => void show(() => getRun(true), true)}
@@ -161,6 +174,7 @@ export const App = () => {
       help={help}
       sound={sound}
       onHelp={setHelp}
+      onReport={onReport}
       onSound={toggleSound}
       onSelect={(cell) => {
         setSelected(cell);
