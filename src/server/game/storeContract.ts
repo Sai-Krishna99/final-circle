@@ -156,6 +156,14 @@ export function describeStore(name: string, make: () => GameStore): void {
       expect(await store.getPostIsland('t3_abc')).toBe(ISLAND);
     });
 
+    it('lets the daily post be claimed once per island, and again after a release', async () => {
+      expect(await store.claimDailyPost(ISLAND)).toBe(true);
+      expect(await store.claimDailyPost(ISLAND)).toBe(false);
+      expect(await store.claimDailyPost('2026-12-02')).toBe(true);
+      await store.releaseDailyPost(ISLAND);
+      expect(await store.claimDailyPost(ISLAND)).toBe(true);
+    });
+
     it('keeps islands separate', async () => {
       await store.addRoute(ISLAND, route('t2_ann'));
       expect(await store.routeCount('2026-12-02')).toBe(0);

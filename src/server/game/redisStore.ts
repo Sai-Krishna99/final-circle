@@ -1,0 +1,183 @@
+import { CELL_COUNT } from '../../shared/engine/grid';
+import { boardScore, type GameStore, type IslandRules, type PlayerStats, type RouteRecord, type RunRecord } from './store';
+
+/** The transaction half of the Redis client the store needs. `exec` throws if a watched key changed. */
+export interface RedisTx {
+  multi(): Promise<void>;
+  exec(): Promise<unknown[]>;
+  unwatch(): Promise<unknown>;
+  set(key: string, value: string): Promise<unknown>;
+  hSet(key: string, fieldValues: Record<string, string>): Promise<unknown>;
+  hIncrBy(key: string, field: string, value: number): Promise<unknown>;
+  zAdd(key: string, ...members: { member: string; score: number }[]): Promise<unknown>;
+}
+
+/** The part of Reddit's Redis client the store needs. Devvit's `redis` satisfies it as it is. */
+export interface RedisLike {
+  get(key: string): Promise<string | undefined>;
+  /** With `nx`, returns "OK" if it wrote and "" if the key already existed. */
+  set(key: string, value: string, options?: { nx?: boolean }): Promise<string>;
+  del(...keys: string[]): Promise<void>;
+  hGet(key: string, field: string): Promise<string | undefined>;
+  hMGet(key: string, fields: string[]): Promise<(string | null)[]>;
+  hGetAll(key: string): Promise<Record<string, string>>;
+  hLen(key: string): Promise<number>;
+  zRange(key: string, start: number, stop: number, options: { by: 'rank'; reverse?: boolean }): Promise<{ member: string; score: number }[]>;
+  watch(...keys: string[]): Promise<RedisTx>;
+}
+
+const EMPTY_STATS: PlayerStats = { streak: 0, lastPlayedOn: null, runs: 0, wins: 0 };
+
+const keys = {
+  run: (islandId: string, userId: string, practice: boolean) => `fc:run:${islandId}:${userId}:${practice ? 'practice' : 'official'}`,
+  routes: (islandId: string) => `fc:routes:${islandId}`,
+  /** One per player per island: the gate that makes recording a route happen once. */
+  gate: (islandId: string, userId: string) => `fc:gate:${islandId}:${userId}`,
+  recent: (islandId: string) => `fc:recent:${islandId}`,
+  board: (islandId: string) => `fc:board:${islandId}`,
+  landings: (islandId: string) => `fc:landings:${islandId}`,
+  stats: (userId: string) => `fc:stats:${userId}`,
+  winner: (islandId: string) => `fc:winner:${islandId}`,
+  rules: (islandId: string) => `fc:rules:${islandId}`,
+  post: (postId: string) => `fc:post:${postId}`,
+  daily: (islandId: string) => `fc:daily:${islandId}`,
+};
+
+function parse<T>(text: string | null | undefined): T | null {
+  return text ? (JSON.parse(text) as T) : null;
+}
+
+/** Equal scores are ordered by member, so the member starts with the finish time. */
+function boardMember(route: RouteRecord): string {
+  return `${String(route.finishedAt).padStart(15, '0')}:${route.userId}`;
+}
+
+/** Runs the queued transaction. False means a watched key changed and nothing was written. */
+async function commit(tx: RedisTx): Promise<boolean> {
+  try {
+    await tx.exec();
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('transaction failed')) return false;
+    throw error;
+  }
+}
+
+/** The game's storage on Reddit's Redis. */
+export class RedisStore implements GameStore {
+  constructor(private readonly redis: RedisLike) {}
+
+  async getRun(islandId: string, userId: string, practice: boolean): Promise<RunRecord | null> {
+    return parse<RunRecord>(await this.redis.get(keys.run(islandId, userId, practice)));
+  }
+
+  async createRun(run: RunRecord): Promise<boolean> {
+    const key = keys.run(run.islandId, run.userId, run.practice);
+    if ((await this.redis.set(key, JSON.stringify(run), { nx: true })) === 'OK') return true;
+    const tx = await this.redis.watch(key);
+    const stored = parse<RunRecord>(await this.redis.get(key));
+    if (!stored || !(stored.practice && stored.finished)) {
+      await tx.unwatch();
+      return false;
+    }
+    await tx.multi();
+    await tx.set(key, JSON.stringify(run));
+    return commit(tx);
+  }
+
+  async saveRun(run: RunRecord, expectedChoices: number): Promise<boolean> {
+    const key = keys.run(run.islandId, run.userId, run.practice);
+    const tx = await this.redis.watch(key);
+    const stored = parse<RunRecord>(await this.redis.get(key));
+    if (!stored || stored.startedAt !== run.startedAt || stored.choices.length !== expectedChoices) {
+      await tx.unwatch();
+      return false;
+    }
+    await tx.multi();
+    await tx.set(key, JSON.stringify(run));
+    return commit(tx);
+  }
+
+  async addRoute(islandId: string, route: RouteRecord): Promise<boolean> {
+    const gate = keys.gate(islandId, route.userId);
+    const tx = await this.redis.watch(gate);
+    if (await this.redis.get(gate)) {
+      await tx.unwatch();
+      return false;
+    }
+    await tx.multi();
+    await tx.set(gate, '1');
+    await tx.hSet(keys.routes(islandId), { [route.userId]: JSON.stringify(route) });
+    await tx.zAdd(keys.recent(islandId), { member: route.userId, score: route.finishedAt });
+    await tx.zAdd(keys.board(islandId), { member: boardMember(route), score: boardScore(route) });
+    const landing = route.route[0];
+    if (landing !== undefined) await tx.hIncrBy(keys.landings(islandId), String(landing), 1);
+    return commit(tx);
+  }
+
+  private async routesFor(islandId: string, userIds: string[]): Promise<RouteRecord[]> {
+    if (userIds.length === 0) return [];
+    const stored = await this.redis.hMGet(keys.routes(islandId), userIds);
+    return stored.map(text => parse<RouteRecord>(text)).filter((route): route is RouteRecord => route !== null);
+  }
+
+  async recentRoutes(islandId: string, limit: number): Promise<RouteRecord[]> {
+    const newest = await this.redis.zRange(keys.recent(islandId), 0, limit - 1, { by: 'rank', reverse: true });
+    return this.routesFor(islandId, newest.map(entry => entry.member));
+  }
+
+  async routeCount(islandId: string): Promise<number> {
+    return this.redis.hLen(keys.routes(islandId));
+  }
+
+  async leaderboard(islandId: string, limit: number): Promise<RouteRecord[]> {
+    const best = await this.redis.zRange(keys.board(islandId), 0, limit - 1, { by: 'rank' });
+    return this.routesFor(islandId, best.map(entry => entry.member.slice(entry.member.indexOf(':') + 1)));
+  }
+
+  async getRoute(islandId: string, userId: string): Promise<RouteRecord | null> {
+    return parse<RouteRecord>(await this.redis.hGet(keys.routes(islandId), userId));
+  }
+
+  async landings(islandId: string): Promise<number[]> {
+    const counts = await this.redis.hGetAll(keys.landings(islandId));
+    return Array.from({ length: CELL_COUNT }, (_, cell) => Number(counts[String(cell)] ?? 0));
+  }
+
+  async getStats(userId: string): Promise<PlayerStats> {
+    return parse<PlayerStats>(await this.redis.get(keys.stats(userId))) ?? { ...EMPTY_STATS };
+  }
+
+  async saveStats(userId: string, stats: PlayerStats): Promise<void> {
+    await this.redis.set(keys.stats(userId), JSON.stringify(stats));
+  }
+
+  async getWinner(islandId: string): Promise<RouteRecord | null> {
+    return parse<RouteRecord>(await this.redis.get(keys.winner(islandId)));
+  }
+
+  async setWinner(islandId: string, winner: RouteRecord): Promise<boolean> {
+    return (await this.redis.set(keys.winner(islandId), JSON.stringify(winner), { nx: true })) === 'OK';
+  }
+
+  async pinIslandRules(islandId: string, rules: IslandRules): Promise<IslandRules> {
+    await this.redis.set(keys.rules(islandId), JSON.stringify(rules), { nx: true });
+    return parse<IslandRules>(await this.redis.get(keys.rules(islandId))) ?? rules;
+  }
+
+  async getPostIsland(postId: string): Promise<string | null> {
+    return (await this.redis.get(keys.post(postId))) ?? null;
+  }
+
+  async setPostIsland(postId: string, islandId: string): Promise<void> {
+    await this.redis.set(keys.post(postId), islandId);
+  }
+
+  async claimDailyPost(islandId: string): Promise<boolean> {
+    return (await this.redis.set(keys.daily(islandId), 'claimed', { nx: true })) === 'OK';
+  }
+
+  async releaseDailyPost(islandId: string): Promise<void> {
+    await this.redis.del(keys.daily(islandId));
+  }
+}

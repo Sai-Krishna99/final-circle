@@ -98,6 +98,10 @@ export interface GameStore {
   pinIslandRules(islandId: string, rules: IslandRules): Promise<IslandRules>;
   getPostIsland(postId: string): Promise<string | null>;
   setPostIsland(postId: string, islandId: string): Promise<void>;
+  /** Claims the scheduled post for an island. True the first time only, so the daily job posts once. */
+  claimDailyPost(islandId: string): Promise<boolean>;
+  /** Gives up a claim whose post could not be created, so it can be tried again. */
+  releaseDailyPost(islandId: string): Promise<void>;
 }
 
 /** Lower is better. Gear and hearts stay far below 1000, places below 100. */

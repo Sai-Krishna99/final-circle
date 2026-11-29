@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { FakeRedis } from './fakeRedis';
+import { RedisStore } from './redisStore';
+import { describeStore } from './storeContract';
+import type { RouteRecord, RunRecord } from './store';
+
+const ISLAND = '2026-12-01';
+
+function route(userId: string, overrides: Partial<RouteRecord> = {}): RouteRecord {
+  return { userId, username: userId.slice(3), route: [16, 17, 17, 24, 24], place: 5, shared: false, gear: 3, hearts: 2, finishedAt: 1000, late: false, ...overrides };
+}
+
+function run(overrides: Partial<RunRecord> = {}): RunRecord {
+  return { islandId: ISLAND, userId: 't2_ann', username: 'ann', practice: false, seats: [{ kind: 'you' }], choices: [], finished: false, startedAt: 1000, finishedAt: null, outcome: null, ...overrides };
+}
+
+describeStore('RedisStore', () => new RedisStore(new FakeRedis()));
+
+describe('FakeRedis behaves as measured on Reddit', () => {
+  it('sets a key only if it is absent, reporting OK or an empty string', async () => {
+    const redis = new FakeRedis();
+    expect(await redis.set('k', '1', { nx: true })).toBe('OK');
+    expect(await redis.set('k', '2', { nx: true })).toBe('');
+    expect(await redis.get('k')).toBe('1');
+    expect(await redis.set('k', '3')).toBe('OK');
+    expect(await redis.get('k')).toBe('3');
+  });
+
+  it('returns undefined or empty for what is missing', async () => {
+    const redis = new FakeRedis();
+    expect(await redis.get('nope')).toBeUndefined();
+    expect(await redis.hGet('nope', 'f')).toBeUndefined();
+    expect(await redis.hGetAll('nope')).toEqual({});
+    expect(await redis.hLen('nope')).toBe(0);
+    expect(await redis.hMGet('nope', ['a', 'b'])).toEqual([null, null]);
+    expect(await redis.zRange('nope', 0, -1, { by: 'rank' })).toEqual([]);
+  });
+
+  it('orders a sorted set by score, then by member, and can reverse', async () => {
+    const redis = new FakeRedis();
+    const tx = await redis.watch();
+    await tx.multi();
+    await tx.zAdd('z', { member: '0002:b', score: 5 }, { member: '0001:a', score: 5 }, { member: '0003:c', score: 1 });
+    await tx.exec();
+    expect((await redis.zRange('z', 0, -1, { by: 'rank' })).map(entry => entry.member)).toEqual(['0003:c', '0001:a', '0002:b']);
+    expect((await redis.zRange('z', 0, 1, { by: 'rank', reverse: true })).map(entry => entry.member)).toEqual(['0002:b', '0001:a']);
+  });
+
+  it('runs a transaction and returns one reply per command', async () => {
+    const redis = new FakeRedis();
+    const tx = await redis.watch('t');
+    await tx.multi();
+    await tx.set('t', 'first');
+    await tx.hSet('h', { a: '1' });
+    expect(await tx.exec()).toHaveLength(2);
+    expect(await redis.get('t')).toBe('first');
+    expect(await redis.hGet('h', 'a')).toBe('1');
+  });
+
+  it('fails a transaction, writing nothing, when a watched key changed', async () => {
+    const redis = new FakeRedis();
+    const tx = await redis.watch('t');
+    await redis.set('t', 'changed-outside');
+    await tx.multi();
+    await tx.set('t', 'from-transaction');
+    await tx.hSet('h', { a: '1' });
+    await expect(tx.exec()).rejects.toThrow(/transaction failed/);
+    expect(await redis.get('t')).toBe('changed-outside');
+    expect(await redis.hGet('h', 'a')).toBeUndefined();
+  });
+
+  it('deletes keys of any kind', async () => {
+    const redis = new FakeRedis();
+    await redis.set('k', '1');
+    await redis.del('k', 'missing');
+    expect(await redis.get('k')).toBeUndefined();
+  });
+});
+
+describe('RedisStore under contention', () => {
+  it('records both routes when two players finish at the same moment', async () => {
+    const store = new RedisStore(new FakeRedis());
+    const added = await Promise.all([store.addRoute(ISLAND, route('t2_ann', { route: [16] })), store.addRoute(ISLAND, route('t2_bob', { route: [16] }))]);
+    expect(added).toEqual([true, true]);
+    expect(await store.routeCount(ISLAND)).toBe(2);
+    expect((await store.leaderboard(ISLAND, 10)).map(entry => entry.userId).sort()).toEqual(['t2_ann', 't2_bob']);
+    expect((await store.landings(ISLAND))[16]).toBe(2);
+  });
+
+  it('records every route when twenty players finish at once', async () => {
+    const store = new RedisStore(new FakeRedis());
+    const users = Array.from({ length: 20 }, (_, n) => `t2_user${n}`);
+    const added = await Promise.all(users.map((userId, n) => store.addRoute(ISLAND, route(userId, { finishedAt: 1000 + n }))));
+    expect(added.every(Boolean)).toBe(true);
+    expect(await store.routeCount(ISLAND)).toBe(20);
+    expect(await store.leaderboard(ISLAND, 50)).toHaveLength(20);
+    expect(await store.recentRoutes(ISLAND, 50)).toHaveLength(20);
+  });
+
+  it('records one route when the same player finishes twice at once', async () => {
+    const store = new RedisStore(new FakeRedis());
+    const added = await Promise.all([store.addRoute(ISLAND, route('t2_ann', { gear: 1 })), store.addRoute(ISLAND, route('t2_ann', { gear: 9 }))]);
+    expect(added.filter(Boolean)).toHaveLength(1);
+    expect(await store.routeCount(ISLAND)).toBe(1);
+    expect(await store.leaderboard(ISLAND, 10)).toHaveLength(1);
+    expect((await store.landings(ISLAND)).reduce((total, count) => total + count, 0)).toBe(1);
+  });
+
+  it('accepts exactly one of two saves for the same round at once', async () => {
+    const store = new RedisStore(new FakeRedis());
+    await store.createRun(run());
+    const saved = await Promise.all([store.saveRun(run({ choices: [16] }), 0), store.saveRun(run({ choices: [30] }), 0)]);
+    expect(saved.filter(Boolean)).toHaveLength(1);
+    expect((await store.getRun(ISLAND, 't2_ann', false))?.choices).toHaveLength(1);
+  });
+
+  it('creates one run when two are created at once', async () => {
+    const store = new RedisStore(new FakeRedis());
+    const created = await Promise.all([store.createRun(run({ startedAt: 1 })), store.createRun(run({ startedAt: 2 }))]);
+    expect(created.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('claims the daily post once when two claims arrive at once', async () => {
+    const store = new RedisStore(new FakeRedis());
+    const claims = await Promise.all([store.claimDailyPost(ISLAND), store.claimDailyPost(ISLAND)]);
+    expect(claims.filter(Boolean)).toHaveLength(1);
+  });
+});
