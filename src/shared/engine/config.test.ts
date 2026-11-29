@@ -30,7 +30,7 @@ describe('configFor', () => {
     expect(configFor('rich-island').groundGearWeights).toEqual([0.1, 0.5, 0.4]);
     expect(configFor('heavy-drop').crates).toEqual([[3], [4], [8]]);
     expect(configFor('three-hearts').hearts).toBe(3);
-    expect(configFor('double-drop').crates).toEqual([[3], [4, 4], [5]]);
+    expect(configFor('double-drop').crates).toEqual([[3], [3, 3], [6]]);
     expect(configFor('fog').fog).toBe(true);
   });
 

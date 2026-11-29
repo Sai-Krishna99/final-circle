@@ -50,7 +50,7 @@ Measured on 2026-11-29 with `simulate` (200 seeds x 30 matches, two seed sets): 
 
 - [ ] Tests first: the new crate numbers; `LAUNCH_TWISTS` has six entries and five that are not `none`; `dailyRules('2026-12-06').twist` is `'double-drop'` and `dailyRules('2026-12-07').twist` is `'none'`; with seeds `Array.from({ length: 100 }, (_, i) => 1000 + i * 13)` and 20 matches each, `leaderAfterMove2Wins` for double drop is within 0.06 of the standard value.
 - [ ] Run them, see them fail, then change the numbers and the rotation.
-- [ ] Copy in `TWIST_INFO`: double drop blurb "Two crates of 3 land on Move 2. The last crate is worth 6."; standard island blurb "No twist on this island." (a post outlives its day).
+- [ ] Copy in `TWIST_INFO`: double drop blurb "Two crates of 3 land on Move 2, and the last crate is worth 6." (one sentence, as the existing test requires); standard island blurb "No twist on this island." (a post outlives its day).
 - [ ] `npm test`, commit `feat: retune double drop and add it to the rotation`.
 
 ### Task 2: The winner's route

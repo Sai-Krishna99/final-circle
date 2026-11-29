@@ -16,6 +16,6 @@ describe('TWIST_INFO', () => {
   });
 
   it('calls a day with no twist a standard island', () => {
-    expect(TWIST_INFO.none).toEqual({ label: 'Standard island', blurb: 'No twist today.' });
+    expect(TWIST_INFO.none).toEqual({ label: 'Standard island', blurb: 'No twist on this island.' });
   });
 });

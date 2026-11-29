@@ -12,7 +12,7 @@ export function keyedWith(secret: string): Keyed {
 }
 
 export const FIRST_ISLAND = '2026-12-01';
-export const LAUNCH_TWISTS: readonly TwistId[] = ['none', 'rich-island', 'heavy-drop', 'three-hearts', 'fog'];
+export const LAUNCH_TWISTS: readonly TwistId[] = ['none', 'rich-island', 'heavy-drop', 'three-hearts', 'fog', 'double-drop'];
 
 const DAY_MS = 86_400_000;
 const FIRST_WORDS = ['Salt', 'Gull', 'Amber', 'Low', 'Rust', 'Pale', 'North', 'Quiet', 'Grey', 'Wren', 'Stone', 'Late', 'Tall', 'Brisk', 'Lone', 'Heron'];

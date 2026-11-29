@@ -33,7 +33,7 @@ describe('island dates', () => {
     expect(dayNumber('2026-11-29', '2026-11-29')).toBe(1);
     expect(dayNumber('2026-12-08', '2026-11-29')).toBe(10);
     expect(dailyIsland(keyed, '2026-12-08', undefined, '2026-11-29').number).toBe(10);
-    expect(dailyIsland(keyed, '2026-12-08', undefined, '2026-11-29').twist).toBe('heavy-drop');
+    expect(dailyIsland(keyed, '2026-12-08', undefined, '2026-11-29').twist).toBe('rich-island');
   });
 
   it('closes an island at the start of the next UTC day', () => {
@@ -62,12 +62,13 @@ describe('dailyIsland', () => {
   });
 
   it('rotates through the launch twists', () => {
-    expect(LAUNCH_TWISTS).toEqual(['none', 'rich-island', 'heavy-drop', 'three-hearts', 'fog']);
+    expect(LAUNCH_TWISTS).toEqual(['none', 'rich-island', 'heavy-drop', 'three-hearts', 'fog', 'double-drop']);
+    expect(LAUNCH_TWISTS.filter(twist => twist !== 'none')).toHaveLength(5);
     const twistOn = (id: string) => dailyIsland(keyed, id).twist;
-    expect(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-08'].map(twistOn)).toEqual([
-      'none', 'rich-island', 'heavy-drop', 'three-hearts', 'fog', 'none', 'heavy-drop',
+    expect(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'].map(twistOn)).toEqual([
+      'none', 'rich-island', 'heavy-drop', 'three-hearts', 'fog', 'double-drop', 'none', 'rich-island',
     ]);
-    expect(twistOn('2026-11-30')).toBe('fog');
+    expect(twistOn('2026-11-30')).toBe('double-drop');
   });
 
   it('builds the island with the twist applied', () => {

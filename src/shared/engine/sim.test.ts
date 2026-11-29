@@ -37,6 +37,13 @@ describe('simulate', () => {
     for (const twist of TWIST_IDS) expect(simulate([501, 502], 10, configFor(twist)).matches, twist).toBe(20);
   });
 
+  it('keeps double drop as open as a standard island after Move 2', () => {
+    const many = Array.from({ length: 100 }, (_, index) => 1000 + index * 13);
+    const standard = simulate(many, 20, DEFAULT_CONFIG).leaderAfterMove2Wins;
+    const doubleDrop = simulate(many, 20, configFor('double-drop')).leaderAfterMove2Wins;
+    expect(Math.abs(doubleDrop - standard)).toBeLessThan(0.06);
+  });
+
   it('leaves more players standing at the end with three hearts', () => {
     const standard = simulate(seeds, 20, DEFAULT_CONFIG).standingPerRound[4]!;
     const threeHearts = simulate(seeds, 20, configFor('three-hearts')).standingPerRound[4]!;

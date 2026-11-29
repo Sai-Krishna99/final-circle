@@ -35,7 +35,7 @@ const TWISTS: Record<TwistId, Partial<GameConfig>> = {
   'rich-island': { groundGearWeights: [0.1, 0.5, 0.4] },
   'heavy-drop': { crates: [[3], [4], [8]] },
   'three-hearts': { hearts: 3 },
-  'double-drop': { crates: [[3], [4, 4], [5]] },
+  'double-drop': { crates: [[3], [3, 3], [6]] },
   fog: { fog: true },
 };
 
