@@ -1,39 +1,122 @@
 # Final Circle
 
-Working title for an entry in Reddit's Game of the Day hackathon (submission deadline: December 8, 2026).
+Final Circle is a daily battle royale for Reddit that takes about a minute. Every day a new island is posted. You land, make three moves and walk to the last square, one tap at a time, against 23 opponents who are the recorded runs of the redditors who played that island before you.
 
-## Status
+It is a Devvit Web app, built for Reddit's Game of the Day hackathon. App page: https://developers.reddit.com/apps/final-circle
 
-Concept testing. There is no game code yet. Everything under `spike/` is a throwaway experiment used to decide whether the idea is worth building.
+## How a run goes
 
-The game itself will be a Devvit Web app (TypeScript client and server running inside a Reddit post). That project will be scaffolded at the repo root once the design is agreed.
+The island is a 7 by 7 map with one marked last square. A run is five rounds, and everyone picks at the same moment in each:
 
-## Concept under test
+1. **Landing.** Pick any square.
+2. **Moves 1, 2 and 3.** Move one square in any direction, or stay.
+3. **Last square.** Everyone still standing walks to it.
 
-A daily battle royale you finish in under a minute:
+Between rounds the storm closes in around the last square, and squares it covers are lost. Gear lies on the ground from the start, and a supply crate lands on each of the three moves. The map always shows this move's crate and the next one, so you know where the crowd will want to be.
 
-- Each day brings a new small island.
-- You land, make three moves and walk to the last square, one tap at a time, and see the result of every tap.
-- Your opponents are the recorded routes of everyone who played that island before you.
+### What happens on a shared square
 
-The skill is guessing where the crowd will go.
+This is the whole game, so it is worth stating exactly:
 
-The draft design is in [docs/superpowers/specs/2026-11-28-final-circle-design.md](docs/superpowers/specs/2026-11-28-final-circle-design.md).
+- Gear is compared **before** anyone picks anything up.
+- The player with the most gear takes everything on the square, crate included. Players level on the most gear split it.
+- Everyone on the square with less gear loses a heart. You start with two. With none left you are out.
 
-## Spike
+A crate cannot save you from a stronger player who walks onto the same square. The skill is reading where the crowd will go: take the quiet square with a little gear, or contest the crate.
 
-| File | What it is |
+Places go by how far you got, then gear, then hearts.
+
+### After the run
+
+The result screen says where you placed and why in one sentence, and names one thing to try next time (for example, the biggest crate you were close to and who took it). A small map shows your route, the route of the player who won your match, and where everyone landed. Below it is the island's leaderboard.
+
+One run per island is official. After it you can play the island again for practice; practice runs never reach the leaderboard.
+
+## What other redditors add
+
+- **Opponents are real runs.** When you finish, your five squares are saved as a route. Later players on the same island meet you, under your username, as one of their 23 opponents. Until enough people have played, the rest of the lobby is house players, always labelled "House".
+- **Leaderboard.** Each island has one, ordered by place, gear, hearts and then earlier finish.
+- **Results as comments.** One tap posts your result as a comment, written by the game from the run itself, as a reply to a pinned results thread on the island's post. The text never names a square, so it spoils nothing.
+- **Winner flair.** When a day closes, its winner gets the flair "Island N winner", and the next island's start card names them.
+- **Streaks.** Consecutive days played are counted and shown.
+
+## What changes every day
+
+- A new island: its name, its ground gear, its last square and where its crates will land all come from the date.
+- A twist, on a six-day rotation:
+
+| Twist | What changes |
 |---|---|
-| `spike/br_sim.py` | Bot simulator for the first, plan-everything-up-front ruleset. Standard library only. |
-| `spike/final-circle-playtest.html` | Playable single-page prototype of the current one-move-at-a-time ruleset, against bots. |
+| Standard island | Nothing. |
+| Rich island | More gear on the ground than usual. |
+| Heavy drop | The last crate is worth 8. |
+| Three hearts | Everyone starts with three hearts. |
+| Fog bank | You can see how many players are on a square, not their gear. |
+| Double drop | Two crates of 3 land on Move 2, and the last crate is worth 6. |
 
-Run the simulator:
+- A scheduled job posts the day's island just after 00:00 UTC. A moderator can also post it from the subreddit menu.
+
+An old post is never a dead end. It keeps its own island for good, and anyone who has not played it still gets their official run, marked as late on the leaderboard. Its result screen links to today's island.
+
+## Fair play
+
+- The server decides every outcome. The browser draws the map and sends taps.
+- Each island is built from keyed hashes of the date with a secret held by the installation, so tomorrow's island cannot be worked out from the client. The crates use a separate key from the visible ground, so the ground does not give them away.
+- Your lobby is fixed when your run starts and stored with it. Reloading resumes the same run with the same result.
+- The browser is never sent an opponent's future moves. The only route it receives besides your own is the winner of your own match, after the match is over.
+- An island's rules are pinned the first time it is opened, so later tuning never changes a result.
+
+## Playing comfortably
+
+- Works in light and dark, at phone width first, with no scrolling inside the post.
+- First-run coaching explains each step once. A "How it works" sheet is always one tap away and never required.
+- Sound is off until you turn it on. All sounds are synthesised; nothing is downloaded.
+- Every square is described in words for screen readers, controls have a visible keyboard focus, and motion is switched off for people who ask their device to reduce it.
+
+## How it is built
+
+- **Devvit Web**: a React 19 client in the post, a Hono server, Redis for storage, the scheduler for the daily job. TypeScript in strict mode throughout.
+- `src/shared/engine`: the rules as pure functions (build an island, list legal moves, resolve a round, compute standings, house players, a simulator used to balance twists). No platform code.
+- `src/server`: the game service (runs, lobbies, results, daily content) behind a storage interface with two implementations, Redis and in-memory, that pass the same contract tests. Every Reddit call is passed in, so the rules around comments, flair and posts are tested without Reddit.
+- `src/client`: everything that decides what is drawn or said is a pure function (map model, pin movement, wording, sound cues). The components only lay those values out.
+- More than 450 tests (Vitest), written first.
+
+## Running it
+
+Requires Node 24.
 
 ```bash
-python3 spike/br_sim.py v1
+npm install
 ```
 
-Open the playtest page in a browser to play it. It loads its fonts from Google Fonts and needs nothing else.
+```bash
+npm test
+```
+
+A local preview serves the real client against the real game service with in-memory storage, with every screen side by side at http://localhost:5180/:
+
+```bash
+npm run preview
+```
+
+Set `PREVIEW_DONE=1` to open on a finished run, and `PREVIEW_OLD=1` to view yesterday's island.
+
+To play it on Reddit, log in with `npx devvit login` and start a playtest, which uploads the app privately to a test subreddit:
+
+```bash
+npm run dev
+```
+
+## Repository layout
+
+| Path | What it holds |
+|---|---|
+| `src/shared` | Rules engine, the types the browser and server exchange, twist wording |
+| `src/server` | Game service, storage, daily posts, routes, the Devvit glue |
+| `src/client` | Start card, game screen, result screen, styles |
+| `tools` | Local preview server, the script that draws the listing icon |
+| `docs/superpowers` | The design and the implementation plans, each with what changed after review |
+| `spike` | Early throwaway prototypes used to test the idea before any of this was built |
 
 ## License
 

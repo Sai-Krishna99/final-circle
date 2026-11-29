@@ -9,6 +9,7 @@ type Config = {
   scheduler: { tasks: Record<string, { endpoint: string; cron: string }> };
   scripts: Record<string, string>;
   permissions: { redis: boolean; reddit: { enable: boolean; asUser: string[] } };
+  marketingAssets?: { icon: string };
 };
 
 const config = JSON.parse(readFileSync(new URL('../../devvit.json', import.meta.url), 'utf8')) as Config;
@@ -37,6 +38,13 @@ describe('devvit.json', () => {
 
   it('asks for storage, Reddit, and commenting for the user, and nothing else on their behalf', () => {
     expect(config.permissions).toEqual({ redis: true, reddit: { enable: true, asUser: ['SUBMIT_COMMENT'] } });
+  });
+
+  it('names a listing icon that is a 1024 by 1024 PNG of at most 500 KB', () => {
+    const icon = readFileSync(new URL(`../../${config.marketingAssets?.icon ?? 'missing'}`, import.meta.url));
+    expect(icon.subarray(1, 4).toString('latin1')).toBe('PNG');
+    expect([icon.readUInt32BE(16), icon.readUInt32BE(20)]).toEqual([1024, 1024]);
+    expect(icon.byteLength).toBeLessThanOrEqual(500 * 1024);
   });
 
   it('offers the post-creating menu action to moderators only', () => {
