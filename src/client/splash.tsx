@@ -1,61 +1,67 @@
 import './index.css';
 
-import { navigateTo } from '@devvit/web/client';
-import { context, requestExpandedMode } from '@devvit/web/client';
-import { StrictMode } from 'react';
+import { requestExpandedMode } from '@devvit/web/client';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { StartCard } from '../shared/protocol';
+import { TWIST_INFO } from '../shared/twists';
+import { getCard } from './api';
+import { ordinal } from './copy';
+
+function buttonLabel(card: StartCard): string {
+  if (!card.loggedIn) return 'Log in to play';
+  if (card.yours) return 'See your result';
+  return card.inProgress ? 'Resume your run' : 'Play today\'s island';
+}
 
 export const Splash = () => {
+  const [card, setCard] = useState<StartCard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getCard()
+      .then(setCard)
+      .catch((failure: unknown) => setError(failure instanceof Error ? failure.message : 'The island could not be loaded.'));
+  }, []);
+
   return (
-    <div className="flex relative flex-col justify-center items-center min-h-screen gap-4 bg-white dark:bg-gray-900">
-      <img
-        className="object-contain w-1/2 max-w-[250px] mx-auto"
-        src="/snoo.png"
-        alt="Snoo"
-      />
-      <div className="flex flex-col items-center gap-2">
-        <h1 className="text-2xl font-bold text-center text-gray-900 dark:text-white">
-          Hey {context.username ?? 'user'} 👋
-        </h1>
-        <p className="text-base text-center text-gray-600 dark:text-gray-300">
-          Edit{' '}
-          <span className="bg-[#e5ebee] dark:bg-gray-700 px-1 py-0.5 rounded">
-            src/client/splash.tsx
-          </span>{' '}
-          to get started.
-        </p>
+    <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white p-4 text-center text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+      <div>
+        <div className="text-[11px] uppercase tracking-widest text-slate-500">{card ? `Final Circle #${card.island.number}` : 'Final Circle'}</div>
+        <h1 className="text-3xl font-bold leading-tight">{card ? card.island.name : error ? 'Unavailable' : 'Loading...'}</h1>
+        {card ? (
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            {TWIST_INFO[card.island.twist].label}. {TWIST_INFO[card.island.twist].blurb}
+          </p>
+        ) : null}
+        {error ? <p className="text-sm text-red-700 dark:text-red-400">{error}</p> : null}
       </div>
-      <div className="flex items-center justify-center mt-5">
-        <button
-          className="flex items-center justify-center bg-[#d93900] dark:bg-orange-600 text-white w-auto h-10 rounded-full cursor-pointer transition-colors px-4 hover:bg-[#c23300] dark:hover:bg-orange-700"
-          onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}
-        >
-          Tap to Start
-        </button>
-      </div>
-      <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-3 text-[0.8em] text-gray-600 dark:text-gray-400">
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://developers.reddit.com/docs')}
-        >
-          Docs
-        </button>
-        <span className="text-gray-300 dark:text-gray-600">|</span>
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://www.reddit.com/r/Devvit')}
-        >
-          r/Devvit
-        </button>
-        <span className="text-gray-300 dark:text-gray-600">|</span>
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://discord.com/invite/R7yu2wh9Qz')}
-        >
-          Discord
-        </button>
-      </footer>
-    </div>
+      {card ? (
+        <>
+          <p className="text-sm">
+            24 players, one shrinking island, four taps.
+            <br />
+            {card.played === 0 ? 'Nobody has played today. Be the first.' : `${card.played} played today.`}
+            {card.yesterday ? ` Yesterday: ${card.yesterday.username} won with ${card.yesterday.gear} gear.` : ''}
+          </p>
+          {card.yours ? (
+            <p className="text-sm font-semibold">
+              You finished {card.yours.shared ? 'joint ' : ''}
+              {ordinal(card.yours.place)} with {card.yours.gear} gear.
+            </p>
+          ) : null}
+          <button
+            type="button"
+            disabled={!card.loggedIn}
+            onClick={(event) => requestExpandedMode(event.nativeEvent, 'game')}
+            className="rounded bg-orange-600 px-5 py-2 font-semibold text-white disabled:opacity-40"
+          >
+            {buttonLabel(card)}
+          </button>
+          {card.streak > 1 ? <p className="text-[12px] text-slate-500">Your streak: {card.streak} days.</p> : null}
+        </>
+      ) : null}
+    </main>
   );
 };
 
