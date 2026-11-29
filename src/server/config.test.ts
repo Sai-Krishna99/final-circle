@@ -64,3 +64,16 @@ describe('devvit.json', () => {
     expect(JSON.stringify(config.scripts)).not.toContain('publish');
   });
 });
+
+describe('README.md', () => {
+  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+
+  it('stays within the 1000 words Reddit asks of an app\'s overview', () => {
+    expect(readme.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(1000);
+  });
+
+  it('points to the privacy policy and the terms', () => {
+    expect(readme).toContain('(PRIVACY.md)');
+    expect(readme).toContain('(TERMS.md)');
+  });
+});
