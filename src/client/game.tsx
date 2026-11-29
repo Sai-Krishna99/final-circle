@@ -1,5 +1,6 @@
 import './index.css';
 
+import { navigateTo } from '@devvit/web/client';
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Cell } from '../shared/engine/grid';
@@ -74,7 +75,7 @@ export const App = () => {
   }
 
   if (snapshot.board.finished) {
-    return <ResultScreen snapshot={snapshot} results={results} busy={busy} error={error} now={seenAt} onPractice={() => void show(() => getRun(true), true)} />;
+    return <ResultScreen snapshot={snapshot} results={results} busy={busy} error={error} now={seenAt} onPractice={() => void show(() => getRun(true), true)} onToday={navigateTo} />;
   }
 
   return (

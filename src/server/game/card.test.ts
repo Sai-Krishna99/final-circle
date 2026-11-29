@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { closesAt } from './daily';
+import { closesAt, dailyIsland, keyedWith } from './daily';
 import { MemoryStore } from './memoryStore';
 import { GameService, RunStateError } from './service';
 import { DAY1, DAY2, DAY4, during, greedy, playOut, session } from './serviceTesting';
@@ -94,5 +94,36 @@ describe('resultsView', () => {
     const text = JSON.stringify(await service.resultsView(session('p1'), DAY1));
     expect(text).not.toContain('t2_');
     expect(text).not.toContain('userId');
+  });
+});
+
+describe('the link to today\'s island', () => {
+  const name2 = dailyIsland(keyedWith('test-secret'), DAY2).name;
+
+  it('is absent on today\'s own island', async () => {
+    await store.setIslandPost(DAY2, 't3_two');
+    expect((await service.card(DAY2, during(DAY2), null)).today).toBeNull();
+  });
+
+  it('is absent on an old island until today has a post', async () => {
+    await playOut(service, session('ann'), DAY1, greedy);
+    expect((await service.card(DAY1, during(DAY2, 0), null)).today).toBeNull();
+    expect((await service.resultsView(session('ann', during(DAY2, 0)), DAY1)).today).toBeNull();
+  });
+
+  it('gives today\'s number, name and address on an old island', async () => {
+    await playOut(service, session('ann'), DAY1, greedy);
+    await store.setIslandPost(DAY2, 't3_two');
+    const link = { number: 2, name: name2, url: 'https://www.reddit.com/comments/two/' };
+    expect((await service.card(DAY1, during(DAY2), null)).today).toEqual(link);
+    expect((await service.card(DAY1, during(DAY2), 't2_ann')).today).toEqual(link);
+    expect((await service.resultsView(session('ann', during(DAY2)), DAY1)).today).toEqual(link);
+  });
+
+  it('builds the address with the function it was given', async () => {
+    const local = new GameService(store, 'test-secret', postId => `local:${postId}`);
+    await local.card(DAY1, during(DAY1), null);
+    await store.setIslandPost(DAY2, 't3_two');
+    expect((await local.card(DAY1, during(DAY2), null)).today?.url).toBe('local:t3_two');
   });
 });

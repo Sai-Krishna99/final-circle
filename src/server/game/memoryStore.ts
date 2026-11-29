@@ -15,6 +15,7 @@ export class MemoryStore implements GameStore {
   private readonly stats = new Map<string, PlayerStats>();
   private readonly winners = new Map<string, RouteRecord>();
   private readonly postIslands = new Map<string, string>();
+  private readonly islandPosts = new Map<string, string>();
   private readonly rules = new Map<string, IslandRules>();
   private readonly dailyClaims = new Set<string>();
   private firstIsland: string | null = null;
@@ -116,6 +117,14 @@ export class MemoryStore implements GameStore {
 
   async setPostIsland(postId: string, islandId: string): Promise<void> {
     this.postIslands.set(postId, islandId);
+  }
+
+  async setIslandPost(islandId: string, postId: string): Promise<void> {
+    this.islandPosts.set(islandId, postId);
+  }
+
+  async getIslandPost(islandId: string): Promise<string | null> {
+    return this.islandPosts.get(islandId) ?? null;
   }
 
   async claimDailyPost(islandId: string): Promise<boolean> {

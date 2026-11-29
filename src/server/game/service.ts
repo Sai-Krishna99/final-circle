@@ -2,7 +2,7 @@ import { ROUNDS } from '../../shared/engine/config';
 import type { Cell } from '../../shared/engine/grid';
 import type { MatchState } from '../../shared/engine/match';
 import { standings } from '../../shared/engine/standings';
-import type { BoardRow, IslandSummary, ResultsView, RunOutcome, RunSnapshot, SeatName, StartCard, WinnerRoute } from '../../shared/protocol';
+import type { BoardRow, IslandSummary, ResultsView, RunOutcome, RunSnapshot, SeatName, StartCard, TodayLink, WinnerRoute } from '../../shared/protocol';
 import { boardView, roundView } from '../../shared/view';
 import { closesAt, dailyIsland, dailyRules, islandIdAt, keyedWith, opensAt, previousIslandId, type DailyIsland, type Keyed } from './daily';
 import { buildSeats } from './lobby';
@@ -111,12 +111,18 @@ function statsAfter(stats: PlayerStats, playedOn: string, won: boolean): PlayerS
   return { streak, lastPlayedOn: playedOn, runs: stats.runs + 1, wins: stats.wins + (won ? 1 : 0) };
 }
 
+/** Turns a post id into the address a browser can open. */
+export type PostUrl = (postId: string) => string;
+
+const anySubreddit: PostUrl = postId => `https://www.reddit.com/comments/${postId.replace(/^t3_/, '')}/`;
+
 export class GameService {
   private readonly keyed: Keyed;
 
   constructor(
     private readonly store: GameStore,
     secret: string,
+    private readonly postUrl: PostUrl = anySubreddit,
   ) {
     this.keyed = keyedWith(secret);
   }
@@ -199,7 +205,7 @@ export class GameService {
   /** What the post shows before the game is opened. Works for a logged-out visitor (`userId` null). */
   async card(islandId: string, now: number, userId: string | null): Promise<StartCard> {
     const daily = await this.island(islandId, now);
-    const [played, winner] = await Promise.all([this.store.routeCount(islandId), this.store.getWinner(previousIslandId(islandId))]);
+    const [played, winner, today] = await Promise.all([this.store.routeCount(islandId), this.store.getWinner(previousIslandId(islandId)), this.today(islandId, now)]);
     const card: StartCard = {
       island: summaryOf(daily),
       played,
@@ -208,6 +214,7 @@ export class GameService {
       inProgress: false,
       yesterday: winner ? { username: winner.username, gear: winner.gear } : null,
       streak: 0,
+      today,
     };
     if (userId === null) return card;
     const [route, run, stats] = await Promise.all([
@@ -231,7 +238,18 @@ export class GameService {
       landings: results.landings,
       winner: results.winner,
       stats: { streak: liveStreak(results.stats, session.now), runs: results.stats.runs, wins: results.stats.wins },
+      today: await this.today(islandId, session.now),
     };
+  }
+
+  /** Today's island and its post, for a visitor on an older island. Null on today's own island and until today's post exists. */
+  private async today(islandId: string, now: number): Promise<TodayLink | null> {
+    const todayId = islandIdAt(now);
+    if (todayId === islandId) return null;
+    const postId = await this.store.getIslandPost(todayId);
+    if (!postId) return null;
+    const daily = await this.island(todayId, now);
+    return { number: daily.number, name: daily.name, url: this.postUrl(postId) };
   }
 
   /** A player is coached until they have finished one official run. */

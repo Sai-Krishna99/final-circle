@@ -27,7 +27,7 @@ describe('createGame', () => {
     const { redis, use } = switchingRedis();
     const installA = new FakeRedis();
     const installB = new FakeRedis();
-    const game = createGame(redis, async () => 't3_post');
+    const game = createGame(redis, { submit: async () => 't3_post', postUrl: postId => postId });
 
     use(installA);
     const secretA = await game.secret();
@@ -44,7 +44,7 @@ describe('createGame', () => {
     const { redis, use } = switchingRedis();
     const installA = new FakeRedis();
     const installB = new FakeRedis();
-    const game = createGame(redis, async () => 't3_post');
+    const game = createGame(redis, { submit: async () => 't3_post', postUrl: postId => postId });
     const ann = { userId: 't2_ann', username: 'ann', now: during(DAY1) };
 
     use(installA);
@@ -57,7 +57,7 @@ describe('createGame', () => {
 
   it('hands the daily post what it needs', async () => {
     const titles: string[] = [];
-    const game = createGame(new FakeRedis(), async title => { titles.push(title); return 't3_post'; });
+    const game = createGame(new FakeRedis(), { submit: async title => { titles.push(title); return 't3_post'; }, postUrl: postId => postId });
     const deps = await game.postDeps();
     expect(await deps.submit('hello')).toBe('t3_post');
     expect(titles).toEqual(['hello']);

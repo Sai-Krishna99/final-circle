@@ -3,7 +3,7 @@ import { newMatch } from '../shared/engine/match';
 import { flatIsland, smallConfig } from '../shared/engine/testing';
 import type { BoardRow, RunOutcome, RunSnapshot, SeatName, StartCard } from '../shared/protocol';
 import { boardView, type RosterEntry, type RoundView } from '../shared/view';
-import { actionLabel, briefing, coachLine, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, playLabel, roundLabel, routeSteps, squareIntel, whyLine, winnerLine, winnerSteps } from './copy';
+import { actionLabel, briefing, coachLine, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, playLabel, roundLabel, routeSteps, squareIntel, todayLabel, whyLine, winnerLine, winnerSteps } from './copy';
 
 const seats: SeatName[] = [
   { name: 'you', house: false },
@@ -277,6 +277,10 @@ describe('small labels', () => {
     expect(nextIslandIn(Date.parse('2026-12-01T23:15:30Z'))).toBe('44m');
   });
 
+  it('names today\'s island for a visitor on an older one', () => {
+    expect(todayLabel({ number: 7, name: 'Gull Reach', url: 'https://example.test/' })).toBe('Today\'s island: #7 Gull Reach');
+  });
+
   it('labels the start button for each visitor', () => {
     const card = (overrides: Partial<StartCard>): StartCard => ({
       island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none', lastSquare: 24 },
@@ -286,6 +290,7 @@ describe('small labels', () => {
       inProgress: false,
       yesterday: null,
       streak: 0,
+      today: null,
       ...overrides,
     });
     const row: BoardRow = { username: 'you', place: 4, shared: false, gear: 9, hearts: 1, late: false };

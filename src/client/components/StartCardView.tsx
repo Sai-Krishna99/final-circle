@@ -2,7 +2,7 @@ import type { CSSProperties, MouseEvent } from 'react';
 import type { StartCard } from '../../shared/protocol';
 import { TWIST_INFO } from '../../shared/twists';
 import { centre } from '../boardModel';
-import { ordinal, playLabel } from '../copy';
+import { ordinal, playLabel, todayLabel } from '../copy';
 import { IslandMap } from './IslandMap';
 import { TrigPoint } from './icons';
 
@@ -11,10 +11,13 @@ type StartCardViewProps = {
   card: StartCard | null;
   error: string | null;
   onPlay: (event: MouseEvent<HTMLButtonElement>) => void;
+  /** Opens today's post, from an older island's post. */
+  onToday: (url: string) => void;
 };
 
 /** What the post shows in the feed: the island as a map sheet, and one button. */
-export const StartCardView = ({ card, error, onPlay }: StartCardViewProps) => {
+export const StartCardView = ({ card, error, onPlay, onToday }: StartCardViewProps) => {
+  const today = card?.today ?? null;
   // The sheet is the island's own map, slid so its last square sits in view.
   const summit = card ? centre(card.island.lastSquare) : null;
   return (
@@ -114,9 +117,13 @@ export const StartCardView = ({ card, error, onPlay }: StartCardViewProps) => {
                 >
                   {playLabel(card)}
                 </button>
-                <span className="fc-small">
-                  Five rounds, about a minute. One official run per island.
-                </span>
+                {today ? (
+                  <button type="button" className="fc-link" onClick={() => onToday(today.url)}>
+                    {todayLabel(today)}
+                  </button>
+                ) : (
+                  <span className="fc-small">Five rounds, about a minute. One official run per island.</span>
+                )}
               </div>
             </>
           ) : null}

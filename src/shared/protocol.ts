@@ -66,6 +66,13 @@ export interface BoardRow {
   late: boolean;
 }
 
+/** Where to find today's island, offered on an older one. */
+export interface TodayLink {
+  number: number;
+  name: string;
+  url: string;
+}
+
 export interface ResultsView {
   island: IslandSummary;
   /** Official runs finished on this island. */
@@ -78,6 +85,8 @@ export interface ResultsView {
   /** The recorded winner, once the day is closed. */
   winner: { username: string; gear: number } | null;
   stats: { streak: number; runs: number; wins: number };
+  /** Null on today's own island, and until today's post exists. */
+  today: TodayLink | null;
 }
 
 /** What the post shows in the feed, before the game is opened. */
@@ -92,6 +101,8 @@ export interface StartCard {
   /** The recorded winner of the island before this one. */
   yesterday: { username: string; gear: number } | null;
   streak: number;
+  /** Null on today's own island, and until today's post exists. */
+  today: TodayLink | null;
 }
 
 export interface MoveRequest {

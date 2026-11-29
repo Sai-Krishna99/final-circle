@@ -92,6 +92,9 @@ export interface GameStore {
   pinFirstIsland(islandId: string): Promise<string>;
   getPostIsland(postId: string): Promise<string | null>;
   setPostIsland(postId: string, islandId: string): Promise<void>;
+  /** Records the newest post made for an island, replacing any earlier one. */
+  setIslandPost(islandId: string, postId: string): Promise<void>;
+  getIslandPost(islandId: string): Promise<string | null>;
   /** Claims the scheduled post for an island. True the first time only, so the daily job posts once. */
   claimDailyPost(islandId: string): Promise<boolean>;
   /** Gives up a claim whose post could not be created, so it can be tried again. */

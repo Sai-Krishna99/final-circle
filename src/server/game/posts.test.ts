@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { configFor } from '../../shared/engine/config';
 import { closesAt, dailyIsland, keyedWith } from './daily';
 import { MemoryStore } from './memoryStore';
-import { createDailyPost, islandForPost, postTitle, runDailyJob, type PostDeps } from './posts';
+import { createDailyPost, islandForPost, postTitle, postUrl, runDailyJob, type PostDeps } from './posts';
 import { GameService } from './service';
 import { DAY1, DAY2, during, greedy, playOut, session } from './serviceTesting';
 
@@ -32,7 +32,22 @@ describe('postTitle', () => {
   });
 });
 
+describe('postUrl', () => {
+  it('gives the address of a post, with or without the id prefix', () => {
+    expect(postUrl('final_circle_dev', 't3_abc12')).toBe('https://www.reddit.com/r/final_circle_dev/comments/abc12/');
+    expect(postUrl('final_circle_dev', 'abc12')).toBe('https://www.reddit.com/r/final_circle_dev/comments/abc12/');
+  });
+});
+
 describe('createDailyPost', () => {
+  it('records the newest post of an island, scheduled or forced', async () => {
+    expect(await store.getIslandPost(DAY1)).toBeNull();
+    await createDailyPost(deps, during(DAY1));
+    expect(await store.getIslandPost(DAY1)).toBe('t3_post1');
+    await createDailyPost(deps, during(DAY1), true);
+    expect(await store.getIslandPost(DAY1)).toBe('t3_post2');
+  });
+
   it('submits today\'s post once and maps it to today\'s island', async () => {
     const first = await createDailyPost(deps, during(DAY1));
     expect(first).toEqual({ postId: 't3_post1', islandId: DAY1, created: true });

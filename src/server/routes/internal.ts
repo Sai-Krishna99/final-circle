@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { TriggerResponse, UiResponse } from '@devvit/web/shared';
+import { postUrl } from '../game/posts';
 
 /** What the scheduler, menu and trigger routes need, so they can be tested without the platform. */
 export interface InternalDeps {
@@ -28,7 +29,7 @@ export function createInternalApi(deps: InternalDeps): Hono {
   internal.post('/menu/create-post', async c => {
     try {
       const postId = await deps.createPostNow(deps.now());
-      if (postId) return c.json<UiResponse>({ navigateTo: `https://reddit.com/r/${deps.subredditName()}/comments/${postId}` });
+      if (postId) return c.json<UiResponse>({ navigateTo: postUrl(deps.subredditName(), postId) });
     } catch (error) {
       console.error('Creating a post from the menu failed:', error);
     }

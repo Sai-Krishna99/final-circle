@@ -842,6 +842,20 @@ body {
   font: 700 13px/1 var(--label);
   color: var(--ink2);
 }
+/* A link that reads as text: used for the way to today's island. */
+.fc-link {
+  appearance: none;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 13px/1.2 var(--text);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .fc-foot {
   margin-top: auto;
   display: flex;

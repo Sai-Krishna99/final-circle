@@ -1,6 +1,6 @@
 import { LAST_ROUND } from '../shared/engine/config';
 import { cellLabel, distance, type Cell } from '../shared/engine/grid';
-import type { BoardRow, RunSnapshot, SeatName, StartCard } from '../shared/protocol';
+import type { BoardRow, RunSnapshot, SeatName, StartCard, TodayLink } from '../shared/protocol';
 import type { BoardView, RoundView } from '../shared/view';
 import { othersAt } from './boardModel';
 
@@ -254,4 +254,9 @@ export function winnerLine(snapshot: RunSnapshot): string | null {
 /** The winner's route, one line per round: where they stood and the gear they held afterwards. */
 export function winnerSteps(snapshot: RunSnapshot): { tag: string; where: string; what: string }[] {
   return (snapshot.winner?.stops ?? []).map((stop, round) => ({ tag: STOP_TAGS[round] ?? String(round), where: cellLabel(stop.cell), what: `${stop.gear} gear` }));
+}
+
+/** The button that takes a visitor on an older island to today's. */
+export function todayLabel(today: TodayLink): string {
+  return `Today's island: #${today.number} ${today.name}`;
 }

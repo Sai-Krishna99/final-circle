@@ -156,6 +156,14 @@ export function describeStore(name: string, make: () => GameStore): void {
       expect(await store.getPostIsland('t3_abc')).toBe(ISLAND);
     });
 
+    it('remembers the newest post made for an island', async () => {
+      expect(await store.getIslandPost(ISLAND)).toBeNull();
+      await store.setIslandPost(ISLAND, 't3_one');
+      await store.setIslandPost(ISLAND, 't3_two');
+      expect(await store.getIslandPost(ISLAND)).toBe('t3_two');
+      expect(await store.getIslandPost('2026-12-02')).toBeNull();
+    });
+
     it('lets the daily post be claimed once per island, and again after a release', async () => {
       expect(await store.claimDailyPost(ISLAND)).toBe(true);
       expect(await store.claimDailyPost(ISLAND)).toBe(false);

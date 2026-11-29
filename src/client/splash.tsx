@@ -1,6 +1,6 @@
 import './index.css';
 
-import { requestExpandedMode } from '@devvit/web/client';
+import { navigateTo, requestExpandedMode } from '@devvit/web/client';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { StartCard } from '../shared/protocol';
@@ -17,7 +17,7 @@ export const Splash = () => {
       .catch((failure: unknown) => setError(failure instanceof Error ? failure.message : 'The island could not be loaded.'));
   }, []);
 
-  return <StartCardView card={card} error={error} onPlay={(event) => requestExpandedMode(event.nativeEvent, 'game')} />;
+  return <StartCardView card={card} error={error} onPlay={(event) => requestExpandedMode(event.nativeEvent, 'game')} onToday={navigateTo} />;
 };
 
 createRoot(document.getElementById('root')!).render(

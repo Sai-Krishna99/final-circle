@@ -96,10 +96,11 @@ describe('result screen', () => {
     landings: Array.from({ length: 49 }, (_, cell) => (cell === 10 ? 2 : cell === 30 ? 1 : 0)),
     winner: null,
     stats: { streak: 3, runs: 3, wins: 0 },
+    today: null,
   };
   const now = Date.parse('2026-12-04T17:48:00Z');
   const screen = (snapshot: RunSnapshot, loaded: ResultsView | null, error: string | null = null): string =>
-    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} onPractice={noop} />);
+    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} onPractice={noop} onToday={noop} />);
 
   it('gives the place, the reason and something to try', () => {
     const markup = screen(finished, results);
@@ -182,6 +183,15 @@ describe('result screen', () => {
     expect(markup).not.toContain('>eve<');
   });
 
+  it('points to today\'s island from an older one, in place of the countdown', () => {
+    const today = { number: 7, name: 'Gull Reach', url: 'https://example.test/seven' };
+    const markup = screen(finished, { ...results, today });
+    expect(markup).toContain('Today&#x27;s island: #7 Gull Reach');
+    expect(markup).not.toContain('Next island in');
+    expect(markup).toContain('Streak: 3 days.');
+    expect(screen(finished, results)).not.toContain('Today&#x27;s island');
+  });
+
   it('says so when a practice run could not be started', () => {
     expect(screen(finished, results, 'Something went wrong. Try again.')).toContain('Something went wrong. Try again.');
   });
@@ -202,9 +212,10 @@ describe('start card', () => {
     inProgress: false,
     yesterday: { username: 'drift_marlow', gear: 14 },
     streak: 3,
+    today: null,
     ...overrides,
   });
-  const start = (shown: StartCard | null, error: string | null = null): string => renderToStaticMarkup(<StartCardView card={shown} error={error} onPlay={noop} />);
+  const start = (shown: StartCard | null, error: string | null = null): string => renderToStaticMarkup(<StartCardView card={shown} error={error} onPlay={noop} onToday={noop} />);
 
   it('introduces the island, its twist and who has played', () => {
     const markup = start(card());
@@ -241,6 +252,13 @@ describe('start card', () => {
     expect(count(markup, 'fc-ring')).toBeGreaterThan(6);
     expect(markup).toContain(`left:${centre(18).x}%;top:${centre(18).y}%`);
     expect(count(start(null), 'fc-ring')).toBe(0);
+  });
+
+  it('points to today\'s island from an older post, in place of the footnote', () => {
+    const markup = start(card({ today: { number: 7, name: 'Gull Reach', url: 'https://example.test/seven' } }));
+    expect(markup).toContain('Today&#x27;s island: #7 Gull Reach');
+    expect(markup).not.toContain('Five rounds, about a minute.');
+    expect(start(card())).not.toContain('Today&#x27;s island');
   });
 
   it('says so while loading and when the island cannot be loaded', () => {

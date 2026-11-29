@@ -39,7 +39,7 @@ describe('POST /menu/create-post', () => {
   it('sends the moderator to the new post', async () => {
     const response = await post(createInternalApi(deps), '/menu/create-post');
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ navigateTo: 'https://reddit.com/r/final_circle_dev/comments/t3_abc123' });
+    expect(await response.json()).toEqual({ navigateTo: 'https://www.reddit.com/r/final_circle_dev/comments/abc123/' });
   });
 
   it('shows a message when no post was created', async () => {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { configFor } from '../../shared/engine/config';
 import type { ResultsView, RunSnapshot } from '../../shared/protocol';
 import { TWIST_INFO } from '../../shared/twists';
-import { leaderLine, nextIslandIn, nextTimeLine, ordinal, whyLine } from '../copy';
+import { leaderLine, nextIslandIn, nextTimeLine, ordinal, todayLabel, whyLine } from '../copy';
 import { ResultReview, type ReviewView } from './ResultReview';
 import { Heart } from './icons';
 
@@ -14,18 +14,22 @@ type ResultScreenProps = {
   error: string | null;
   now: number;
   onPractice: () => void;
+  /** Opens today's post, from an older island's result. */
+  onToday: (url: string) => void;
 };
 
 const TOP = 5;
 
 /** The end of a run: where the player finished, why, the route they took, and how the day stands. */
-export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice }: ResultScreenProps) => {
+export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, onToday }: ResultScreenProps) => {
   const [view, setView] = useState<ReviewView>('route');
   const { outcome, island, seats } = snapshot;
   if (!outcome) return null;
 
   const fullHearts = Math.max(configFor(island.twist).hearts, outcome.hearts);
   const me = seats[0]?.name;
+  const today = results?.today ?? null;
+  const streak = results && results.stats.streak > 1 ? `Streak: ${results.stats.streak} days. ` : '';
   const rank = results?.yours?.rank ?? null;
   // Five rows at most: the player's own row takes the last place when they are further down.
   const listed = rank !== null && rank > TOP ? TOP - 1 : TOP;
@@ -110,8 +114,14 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice }
           {busy ? 'Working…' : snapshot.practice ? 'Practise again' : 'Practise this island'}
         </button>
         <span className="fc-small">
-          {results && results.stats.streak > 1 ? `Streak: ${results.stats.streak} days. ` : ''}
-          Next island in {nextIslandIn(now)}.
+          {streak}
+          {today ? (
+            <button type="button" className="fc-link" onClick={() => onToday(today.url)}>
+              {todayLabel(today)}
+            </button>
+          ) : (
+            `Next island in ${nextIslandIn(now)}.`
+          )}
         </span>
       </footer>
     </main>

@@ -9,11 +9,20 @@ export function postTitle(daily: { number: number; name: string; twist: TwistId 
   return `Final Circle #${daily.number}: ${daily.name}${twist}`;
 }
 
-export interface PostDeps {
-  store: GameStore;
-  keyed: Keyed;
+/** The address of a post. Accepts the id with or without its `t3_` prefix. */
+export function postUrl(subredditName: string, postId: string): string {
+  return `https://www.reddit.com/r/${subredditName}/comments/${postId.replace(/^t3_/, '')}/`;
+}
+
+/** Everything the game asks of Reddit. Implemented in `platform.ts`, faked in tests. */
+export interface RedditCalls {
   /** Creates the post on Reddit and returns its id. */
   submit(title: string): Promise<string>;
+}
+
+export interface PostDeps extends RedditCalls {
+  store: GameStore;
+  keyed: Keyed;
 }
 
 export interface DailyPostResult {
@@ -44,6 +53,7 @@ export async function createDailyPost(deps: PostDeps, now: number, force = false
   // The post exists from here on. If this fails the claim is kept, so it is never posted twice;
   // `islandForPost` gives the post its island the first time it is opened.
   await deps.store.setPostIsland(postId, islandId);
+  await deps.store.setIslandPost(islandId, postId);
   return { postId, islandId, created: true };
 }
 

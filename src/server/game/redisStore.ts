@@ -40,6 +40,7 @@ const keys = {
   winner: (islandId: string) => `fc:winner:${islandId}`,
   rules: (islandId: string) => `fc:rules:${islandId}`,
   post: (postId: string) => `fc:post:${postId}`,
+  islandPost: (islandId: string) => `fc:island-post:${islandId}`,
   daily: (islandId: string) => `fc:daily:${islandId}`,
   first: 'fc:first-island',
 };
@@ -177,6 +178,14 @@ export class RedisStore implements GameStore {
 
   async setPostIsland(postId: string, islandId: string): Promise<void> {
     await this.redis.set(keys.post(postId), islandId);
+  }
+
+  async setIslandPost(islandId: string, postId: string): Promise<void> {
+    await this.redis.set(keys.islandPost(islandId), postId);
+  }
+
+  async getIslandPost(islandId: string): Promise<string | null> {
+    return (await this.redis.get(keys.islandPost(islandId))) ?? null;
   }
 
   async claimDailyPost(islandId: string): Promise<boolean> {
