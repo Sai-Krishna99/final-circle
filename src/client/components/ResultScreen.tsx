@@ -13,8 +13,8 @@ type ResultScreenProps = {
   error: string | null;
   now: number;
   onPractice: () => void;
-  /** Opens today's post, from an older island's result. */
-  onToday: (url: string) => void;
+  /** Opens a Reddit address: today's post, or the player's own comment. */
+  onOpen: (url: string) => void;
   /** Posts the result as a comment. Only offered for an official run. */
   onComment: () => void;
 };
@@ -22,7 +22,7 @@ type ResultScreenProps = {
 const TOP = 5;
 
 /** The end of a run: where the player finished, why, the route they took, and how the day stands. */
-export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, onToday, onComment }: ResultScreenProps) => {
+export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, onOpen, onComment }: ResultScreenProps) => {
   const [view, setView] = useState<ReviewView>('route');
   const { outcome, island, seats } = snapshot;
   if (!outcome) return null;
@@ -31,6 +31,7 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, 
   const me = seats[0]?.name;
   const today = results?.today ?? null;
   const canComment = !snapshot.practice && results !== null && results.yours !== null;
+  const commentUrl = results?.commented ? results.commentUrl : null;
   const streak = results && results.stats.streak > 1 ? `Streak: ${results.stats.streak} days. ` : '';
   const rank = results?.yours?.rank ?? null;
   // Five rows at most: the player's own row takes the last place when they are further down.
@@ -114,9 +115,13 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, 
       <footer className="fc-foot">
         <div className="fc-foot-actions">
           <button type="button" className="fc-btn2" disabled={busy} onClick={onPractice}>
-            {snapshot.practice ? 'Practise again' : 'Practise this island'}
+            Play again (practice)
           </button>
-          {canComment ? (
+          {canComment && commentUrl ? (
+            <button type="button" className="fc-btn2" onClick={() => onOpen(commentUrl)}>
+              See your comment
+            </button>
+          ) : canComment ? (
             <button type="button" className="fc-btn2" disabled={busy || results.commented} onClick={onComment}>
               {results.commented ? 'Posted to the comments' : 'Post result as comment'}
             </button>
@@ -125,7 +130,7 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, 
         <span className="fc-small">
           {streak}
           {today ? (
-            <button type="button" className="fc-link" onClick={() => onToday(today.url)}>
+            <button type="button" className="fc-link" onClick={() => onOpen(today.url)}>
               {todayLabel(today)}
             </button>
           ) : (

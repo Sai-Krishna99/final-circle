@@ -13,8 +13,8 @@ export interface GameApiDeps {
   /** The island shown by the post being viewed. Null if there is none. */
   islandId(): Promise<string | null>;
   now(): number;
-  /** Posts a comment for the visitor on the post being viewed. */
-  postComment(text: string): Promise<void>;
+  /** Posts a comment for the visitor on the post being viewed, and returns the comment's address. */
+  postComment(text: string): Promise<string>;
 }
 
 type Status = 400 | 401 | 404 | 409 | 500;
@@ -111,8 +111,8 @@ export function createGameApi(deps: GameApiDeps): Hono {
     respond(c, async () => {
       const islandId = await island();
       const session = await player();
-      await (await deps.service()).postResult(session, islandId, deps.postComment);
-      return { posted: true };
+      const url = await (await deps.service()).postResult(session, islandId, deps.postComment);
+      return { posted: true, url };
     }),
   );
 

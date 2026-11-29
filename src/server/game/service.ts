@@ -43,6 +43,8 @@ export interface IslandResults {
   stats: PlayerStats;
   /** The player has posted this result as a comment. */
   commented: boolean;
+  /** Where that comment is. Null if it was not posted, or its address was not kept. */
+  commentUrl: string | null;
 }
 
 /** How many recent routes a new lobby is drawn from. */
@@ -189,21 +191,24 @@ export class GameService {
       winner: winner ? { username: winner.username, gear: winner.gear } : null,
       stats: await this.store.getStats(session.userId),
       commented: yours !== null && (await this.store.hasCommented(islandId, session.userId)),
+      commentUrl: yours !== null ? await this.store.getCommentUrl(islandId, session.userId) : null,
     };
   }
 
   /**
-   * Posts the player's finished official result through `post`, once. The text is built here from
-   * the stored result, so nothing the browser sends can end up in a comment.
+   * Posts the player's finished official result through `post`, once, and returns the comment's
+   * address. The text is built here from the stored result, so nothing the browser sends can end up
+   * in a comment.
    */
-  async postResult(session: Session, islandId: string, post: (text: string) => Promise<void>): Promise<void> {
+  async postResult(session: Session, islandId: string, post: (text: string) => Promise<string>): Promise<string> {
     const daily = await this.islandFor(session, islandId);
     const [route, run] = await Promise.all([this.store.getRoute(islandId, session.userId), this.store.getRun(islandId, session.userId, false)]);
     if (!route || !run?.outcome) throw new RunStateError('Finish your official run before posting your result.');
     if (!(await this.store.claimComment(islandId, session.userId))) throw new RunStateError('You have already posted this result.');
+    let url: string;
     try {
       const stats = await this.store.getStats(session.userId);
-      await post(
+      url = await post(
         resultComment({
           username: route.username,
           island: summaryOf(daily),
@@ -220,6 +225,9 @@ export class GameService {
       await this.store.releaseComment(islandId, session.userId).catch((failure: unknown) => console.error('A comment claim could not be released:', failure));
       throw error;
     }
+    // The comment exists from here on, whether or not its address can be kept.
+    await this.store.setCommentUrl(islandId, session.userId, url).catch((failure: unknown) => console.error('A comment\'s address could not be stored:', failure));
+    return url;
   }
 
   /**
@@ -272,6 +280,7 @@ export class GameService {
       landings: results.landings,
       winner: results.winner,
       commented: results.commented,
+      commentUrl: results.commentUrl,
       stats: { streak: liveStreak(results.stats, session.now), runs: results.stats.runs, wins: results.stats.wins },
       today: await this.today(islandId, session.now),
     };

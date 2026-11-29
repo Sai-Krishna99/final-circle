@@ -57,25 +57,26 @@ describe('resultsFor', () => {
 });
 
 describe('postOnce', () => {
-  const refused = async (): Promise<void> => {
+  const refused = async (): Promise<{ url: string }> => {
     throw new ApiFailure('state', 'You have already posted this result.');
   };
+  const stored = (commented: boolean, commentUrl: string | null) => async () => ({ commented, commentUrl });
 
-  it('finishes quietly when the comment is posted, without asking again', async () => {
-    let posts = 0;
+  it('gives the new comment\'s address, without asking again', async () => {
     let checks = 0;
-    await postOnce(async () => { posts++; }, async () => { checks++; return true; });
-    expect(posts).toBe(1);
+    const url = await postOnce(async () => ({ url: 'https://reddit.test/c1' }), async () => { checks++; return { commented: true, commentUrl: null }; });
+    expect(url).toBe('https://reddit.test/c1');
     expect(checks).toBe(0);
   });
 
   it('treats a refusal as posted only when the server confirms the comment exists', async () => {
-    await expect(postOnce(refused, async () => true)).resolves.toBeUndefined();
-    await expect(postOnce(refused, async () => false)).rejects.toThrow('You have already posted this result.');
+    expect(await postOnce(refused, stored(true, 'https://reddit.test/c1'))).toBe('https://reddit.test/c1');
+    expect(await postOnce(refused, stored(true, null))).toBeNull();
+    await expect(postOnce(refused, stored(false, null))).rejects.toThrow('You have already posted this result.');
   });
 
   it('passes on any other failure, so the player can try again', async () => {
-    await expect(postOnce(async () => { throw new ApiFailure('server', 'Something went wrong. Try again.'); }, async () => true)).rejects.toThrow('Something went wrong. Try again.');
-    await expect(postOnce(async () => { throw new Error('offline'); }, async () => true)).rejects.toThrow('offline');
+    await expect(postOnce(async () => { throw new ApiFailure('server', 'Something went wrong. Try again.'); }, stored(true, null))).rejects.toThrow('Something went wrong. Try again.');
+    await expect(postOnce(async () => { throw new Error('offline'); }, stored(true, null))).rejects.toThrow('offline');
   });
 });

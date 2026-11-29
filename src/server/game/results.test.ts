@@ -110,8 +110,9 @@ describe('closeIsland', () => {
 
 describe('posting a result as a comment', () => {
   let posted: string[];
-  const post = async (text: string): Promise<void> => {
+  const post = async (text: string): Promise<string> => {
     posted.push(text);
+    return `https://reddit.test/c${posted.length}`;
   };
   beforeEach(() => {
     posted = [];
@@ -145,6 +146,26 @@ describe('posting a result as a comment', () => {
     await expect(service.postResult(session('ann'), DAY1, post)).rejects.toThrow('You have already posted this result.');
     expect(posted).toHaveLength(1);
     expect((await service.resultsView(session('ann'), DAY1)).commented).toBe(true);
+  });
+
+  it('remembers where the comment is, so the player can open it', async () => {
+    await playOut(service, session('ann'), DAY1, greedy);
+    expect((await service.resultsView(session('ann'), DAY1)).commentUrl).toBeNull();
+    expect(await service.postResult(session('ann'), DAY1, post)).toBe('https://reddit.test/c1');
+    expect((await service.resultsView(session('ann'), DAY1)).commentUrl).toBe('https://reddit.test/c1');
+    expect((await service.resultsView(session('bob'), DAY1)).commentUrl).toBeNull();
+  });
+
+  it('keeps the comment as posted when its address cannot be stored', async () => {
+    class NoUrl extends MemoryStore {
+      override async setCommentUrl(): Promise<void> {
+        throw new Error('storage hiccup');
+      }
+    }
+    const flaky = new GameService(new NoUrl(), 'test-secret');
+    await playOut(flaky, session('ann'), DAY1, greedy);
+    expect(await flaky.postResult(session('ann'), DAY1, post)).toBe('https://reddit.test/c1');
+    expect(await flaky.resultsView(session('ann'), DAY1)).toMatchObject({ commented: true, commentUrl: null });
   });
 
   it('lets the player try again when Reddit refuses the comment', async () => {

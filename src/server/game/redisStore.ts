@@ -42,6 +42,7 @@ const keys = {
   post: (postId: string) => `fc:post:${postId}`,
   islandPost: (islandId: string) => `fc:island-post:${islandId}`,
   commented: (islandId: string, userId: string) => `fc:commented:${islandId}:${userId}`,
+  commentUrl: (islandId: string, userId: string) => `fc:comment-url:${islandId}:${userId}`,
   thread: (postId: string) => `fc:thread:${postId}`,
   flair: (islandId: string) => `fc:flair:${islandId}`,
   daily: (islandId: string) => `fc:daily:${islandId}`,
@@ -201,6 +202,14 @@ export class RedisStore implements GameStore {
 
   async hasCommented(islandId: string, userId: string): Promise<boolean> {
     return Boolean(await this.redis.get(keys.commented(islandId, userId)));
+  }
+
+  async setCommentUrl(islandId: string, userId: string, url: string): Promise<void> {
+    await this.redis.set(keys.commentUrl(islandId, userId), url);
+  }
+
+  async getCommentUrl(islandId: string, userId: string): Promise<string | null> {
+    return (await this.redis.get(keys.commentUrl(islandId, userId))) ?? null;
   }
 
   async setPostThread(postId: string, commentId: string): Promise<void> {

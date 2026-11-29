@@ -26,7 +26,7 @@ app.route(
     postComment: async text => {
       const postId = currentPostId();
       if (!postId) throw new Error('There is no post to comment on.');
-      await submitUserComment((await game.store.getPostThread(postId)) ?? postId, text);
+      return submitUserComment((await game.store.getPostThread(postId)) ?? postId, text);
     },
   }),
 );

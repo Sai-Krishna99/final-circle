@@ -22,14 +22,17 @@ export async function resultsFor(snapshot: RunSnapshot, load: () => Promise<Resu
 }
 
 /**
- * Posts the result as a comment. The server refuses a second comment for the same result (another
- * tab, or a lost response). That counts as success only if the server confirms the comment exists.
+ * Posts the result as a comment and gives the comment's address. The server refuses a second comment
+ * for the same result (another tab, or a lost response). That counts as success only if the server
+ * confirms the comment exists; its address is then whatever the server kept, possibly none.
  */
-export async function postOnce(post: () => Promise<unknown>, alreadyPosted: () => Promise<boolean>): Promise<void> {
+export async function postOnce(post: () => Promise<{ url: string }>, stored: () => Promise<{ commented: boolean; commentUrl: string | null }>): Promise<string | null> {
   try {
-    await post();
+    return (await post()).url;
   } catch (failure) {
-    if (failure instanceof ApiFailure && failure.code === 'state' && (await alreadyPosted())) return;
-    throw failure;
+    if (!(failure instanceof ApiFailure) || failure.code !== 'state') throw failure;
+    const known = await stored();
+    if (!known.commented) throw failure;
+    return known.commentUrl;
   }
 }

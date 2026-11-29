@@ -18,6 +18,7 @@ export class MemoryStore implements GameStore {
   private readonly islandPosts = new Map<string, string>();
   private readonly comments = new Set<string>();
   private readonly threads = new Map<string, string>();
+  private readonly commentUrls = new Map<string, string>();
   private readonly flairClaims = new Set<string>();
   private readonly rules = new Map<string, IslandRules>();
   private readonly dailyClaims = new Set<string>();
@@ -143,6 +144,14 @@ export class MemoryStore implements GameStore {
 
   async hasCommented(islandId: string, userId: string): Promise<boolean> {
     return this.comments.has(`${islandId}:${userId}`);
+  }
+
+  async setCommentUrl(islandId: string, userId: string, url: string): Promise<void> {
+    this.commentUrls.set(`${islandId}:${userId}`, url);
+  }
+
+  async getCommentUrl(islandId: string, userId: string): Promise<string | null> {
+    return this.commentUrls.get(`${islandId}:${userId}`) ?? null;
   }
 
   async setPostThread(postId: string, commentId: string): Promise<void> {

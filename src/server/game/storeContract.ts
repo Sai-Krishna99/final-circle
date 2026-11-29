@@ -176,6 +176,14 @@ export function describeStore(name: string, make: () => GameStore): void {
       expect(await store.claimComment(ISLAND, 't2_ann')).toBe(true);
     });
 
+    it('remembers where a player\'s result comment is', async () => {
+      expect(await store.getCommentUrl(ISLAND, 't2_ann')).toBeNull();
+      await store.setCommentUrl(ISLAND, 't2_ann', 'https://reddit.test/c1');
+      expect(await store.getCommentUrl(ISLAND, 't2_ann')).toBe('https://reddit.test/c1');
+      expect(await store.getCommentUrl(ISLAND, 't2_bob')).toBeNull();
+      expect(await store.getCommentUrl('2026-12-02', 't2_ann')).toBeNull();
+    });
+
     it('remembers a post\'s results thread', async () => {
       expect(await store.getPostThread('t3_abc')).toBeNull();
       await store.setPostThread('t3_abc', 't1_thread');

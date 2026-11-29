@@ -111,10 +111,11 @@ describe('result screen', () => {
     stats: { streak: 3, runs: 3, wins: 0 },
     today: null,
     commented: false,
+    commentUrl: null,
   };
   const now = Date.parse('2026-12-04T17:48:00Z');
   const screen = (snapshot: RunSnapshot, loaded: ResultsView | null, error: string | null = null): string =>
-    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} onPractice={noop} onToday={noop} onComment={noop} />);
+    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} onPractice={noop} onOpen={noop} onComment={noop} />);
 
   it('gives the place, the reason and something to try', () => {
     const markup = screen(finished, results);
@@ -169,7 +170,7 @@ describe('result screen', () => {
     expect(count(markup, 'fc-row mine')).toBe(1);
     expect(markup).toContain('Streak: 3 days.');
     expect(markup).toContain('Next island in 6h 12m.');
-    expect(markup).toContain('Practise this island');
+    expect(markup).toContain('Play again (practice)');
   });
 
   it('still shows the result when the leaderboard could not be loaded', () => {
@@ -217,10 +218,17 @@ describe('result screen', () => {
   });
 
   it('keeps each button\'s own name while something is in progress', () => {
-    const markup = renderToStaticMarkup(<ResultScreen snapshot={finished} results={results} busy error={null} now={now} onPractice={noop} onToday={noop} onComment={noop} />);
-    expect(markup).toContain('Practise this island');
+    const markup = renderToStaticMarkup(<ResultScreen snapshot={finished} results={results} busy error={null} now={now} onPractice={noop} onOpen={noop} onComment={noop} />);
+    expect(markup).toContain('Play again (practice)');
     expect(markup).toContain('Post result as comment');
     expect(markup).not.toContain('Working');
+  });
+
+  it('opens the comment once its address is known', () => {
+    const linked = screen(finished, { ...results, commented: true, commentUrl: 'https://reddit.test/c1' });
+    expect(linked).toContain('See your comment');
+    expect(linked).not.toContain('Posted to the comments');
+    expect(linked).not.toMatch(/<button[^>]*disabled=""[^>]*>See your comment/);
   });
 
   it('does not offer a comment for a practice run or without the leaderboard', () => {
@@ -236,7 +244,7 @@ describe('result screen', () => {
   it('labels a practice run and offers another', () => {
     const markup = screen({ ...finished, practice: true }, results);
     expect(markup).toContain('Practice run');
-    expect(markup).toContain('Practise again');
+    expect(markup).toContain('Play again (practice)');
   });
 });
 

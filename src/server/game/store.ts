@@ -100,6 +100,9 @@ export interface GameStore {
   /** Gives up a claim whose comment could not be posted, so it can be tried again. */
   releaseComment(islandId: string, userId: string): Promise<void>;
   hasCommented(islandId: string, userId: string): Promise<boolean>;
+  /** Records the address of a player's result comment, so they can open it later. */
+  setCommentUrl(islandId: string, userId: string, url: string): Promise<void>;
+  getCommentUrl(islandId: string, userId: string): Promise<string | null>;
   /** Records the stickied results comment of a post. */
   setPostThread(postId: string, commentId: string): Promise<void>;
   getPostThread(postId: string): Promise<string | null>;

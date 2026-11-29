@@ -91,6 +91,8 @@ export interface ResultsView {
   today: TodayLink | null;
   /** The player has posted this result as a comment. */
   commented: boolean;
+  /** Where that comment is. Null if it was not posted, or its address was not kept. */
+  commentUrl: string | null;
 }
 
 /** What the post shows in the feed, before the game is opened. */

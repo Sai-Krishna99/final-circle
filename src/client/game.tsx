@@ -43,8 +43,8 @@ export const App = () => {
     setBusy(true);
     setError(null);
     try {
-      await postOnce(postResult, async () => (await getResults()).commented);
-      setResults((shown) => (shown ? { ...shown, commented: true } : shown));
+      const commentUrl = await postOnce(postResult, getResults);
+      setResults((shown) => (shown ? { ...shown, commented: true, commentUrl } : shown));
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
@@ -88,7 +88,7 @@ export const App = () => {
   }
 
   if (snapshot.board.finished) {
-    return <ResultScreen snapshot={snapshot} results={results} busy={busy} error={error} now={seenAt} onPractice={() => void show(() => getRun(true), true)} onToday={navigateTo} onComment={() => void comment()} />;
+    return <ResultScreen snapshot={snapshot} results={results} busy={busy} error={error} now={seenAt} onPractice={() => void show(() => getRun(true), true)} onOpen={navigateTo} onComment={() => void comment()} />;
   }
 
   return (

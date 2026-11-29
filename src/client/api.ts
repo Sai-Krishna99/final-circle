@@ -23,6 +23,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const getCard = (): Promise<StartCard> => request<StartCard>('/api/card');
 export const getRun = (practice: boolean): Promise<RunSnapshot> => request<RunSnapshot>(practice ? '/api/run?practice=1' : '/api/run');
 export const getResults = (): Promise<ResultsView> => request<ResultsView>('/api/results');
-export const postResult = (): Promise<{ posted: true }> => request<{ posted: true }>('/api/comment', { method: 'POST' });
+export const postResult = (): Promise<{ posted: true; url: string }> => request<{ posted: true; url: string }>('/api/comment', { method: 'POST' });
 export const postMove = (move: MoveRequest): Promise<RunSnapshot> =>
   request<RunSnapshot>('/api/move', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(move) });

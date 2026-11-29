@@ -36,6 +36,7 @@ beforeEach(() => {
     postComment: async text => {
       if (commentFails) throw new Error('reddit refused t1_secret');
       comments.push(text);
+      return 'https://reddit.test/comment';
     },
   });
 });
@@ -153,20 +154,20 @@ describe('POST /comment', () => {
     let snapshot = (await call<RunSnapshot>('/run')).data;
     while (!snapshot.outcome) snapshot = (await move({ round: snapshot.board.round, cell: snapshot.board.legal[0] })).data;
   };
-  const comment = () => call<{ posted: true } & ApiError>('/comment', {});
+  const comment = () => call<{ posted: true; url: string } & ApiError>('/comment', {});
 
   it('posts the finished result once', async () => {
     await finish();
     const first = await comment();
     expect(first.status).toBe(200);
-    expect(first.data).toEqual({ posted: true });
+    expect(first.data).toEqual({ posted: true, url: 'https://reddit.test/comment' });
     expect(comments).toHaveLength(1);
     expect(comments[0]).toContain('**ann** ');
     const second = await comment();
     expect(second.status).toBe(409);
     expect(second.data.error.code).toBe('state');
     expect(comments).toHaveLength(1);
-    expect((await call<ResultsView>('/results')).data.commented).toBe(true);
+    expect((await call<ResultsView>('/results')).data).toMatchObject({ commented: true, commentUrl: 'https://reddit.test/comment' });
   });
 
   it('refuses a visitor who is logged out or has not finished', async () => {
@@ -207,7 +208,7 @@ describe('what is sent', () => {
       session: async () => ann,
       islandId: async () => DAY1,
       now: () => during(DAY1),
-      postComment: async () => undefined,
+      postComment: async () => 'https://reddit.test/comment',
     });
     const response = await broken.request('/run');
     const text = await response.text();

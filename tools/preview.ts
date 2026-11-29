@@ -37,7 +37,10 @@ app.route(
     session: async () => player(process.env.PREVIEW_USER ?? 'you'),
     islandId: async () => islandId,
     now: () => Date.now(),
-    postComment: async text => console.log(`Comment: ${text}`),
+    postComment: async text => {
+      console.log(`Comment: ${text}`);
+      return `http://localhost:${PORT}/splash.html?comment=1`;
+    },
   }),
 );
 // The screens side by side at the sizes that matter: a tall phone, a short phone, and the feed card narrow and wide.
