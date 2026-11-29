@@ -83,7 +83,7 @@ describe('crateLine', () => {
   it('says who took the crate', () => {
     expect(crateLine(crate([1], 2), seats)).toBe('Crate: ann took it at D5.');
     expect(crateLine(crate([1, 3, 2], 3), seats)).toBe('Crate: 3 players split it at D5.');
-    expect(crateLine(crate([], 0), seats)).toBe('Crate: nobody reached D5. It is still there.');
+    expect(crateLine(crate([], 0), seats)).toBe('Crate: nobody reached D5. The storm has it now.');
   });
 
   it('says nothing when the player took it, shared in it, or no crate landed', () => {
@@ -94,7 +94,7 @@ describe('crateLine', () => {
 
   it('reports two crates landing in one round', () => {
     const both = view([entry(0, 0)], { crates: [{ cell: 31, gear: 4, takers: [1], contenders: 1 }, { cell: 10, gear: 4, takers: [], contenders: 0 }] });
-    expect(crateLine(both, seats)).toBe('Crate: ann took it at D5. Crate: nobody reached D2. It is still there.');
+    expect(crateLine(both, seats)).toBe('Crate: ann took it at D5. Crate: nobody reached D2. The storm has it now.');
   });
 });
 

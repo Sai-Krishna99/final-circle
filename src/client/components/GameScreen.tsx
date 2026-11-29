@@ -28,7 +28,7 @@ export const GameScreen = ({ snapshot, selected, busy, error, onSelect, onConfir
   const fullHearts = Math.max(configFor(island.twist).hearts, board.you.hearts);
 
   return (
-    <main className="fc-game">
+    <main className={snapshot.coach ? 'fc-game coached' : 'fc-game'}>
       <header className="fc-head">
         <div className="fc-title">
           <span className="fc-cap">

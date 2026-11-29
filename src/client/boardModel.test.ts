@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newMatch, type MatchState } from '../shared/engine/match';
 import { flatIsland, smallConfig } from '../shared/engine/testing';
 import { boardView } from '../shared/view';
-import { bearing, cellModels, centre } from './boardModel';
+import { bearing, cellModels, centre, sideBySide } from './boardModel';
 
 const crates = [
   { round: 2, cell: 23, gear: 4 },
@@ -86,5 +86,16 @@ describe('bearing', () => {
     const diagonal = bearing(24, 32)!;
     expect(diagonal.angle).toBeCloseTo(45, 5);
     expect(diagonal.length).toBeCloseTo(step * Math.SQRT2, 5);
+  });
+});
+
+describe('sideBySide', () => {
+  it('leaves a marker alone when it has its square to itself', () => {
+    expect(sideBySide([30, 24, 17])).toEqual([0, 0, 0]);
+  });
+
+  it('sets markers that share a square next to each other, in order', () => {
+    expect(sideBySide([10, 10, 17])).toEqual([-7, 7, 0]);
+    expect(sideBySide([10, 17, 10, 10])).toEqual([-14, 0, 0, 14]);
   });
 });

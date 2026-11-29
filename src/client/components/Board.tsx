@@ -64,7 +64,7 @@ export const Board = ({ board, seed, selected, motion, clash, onSelect }: BoardP
           >
             {cell.storm ? <span className={cell.stormNew ? 'fc-hatch new' : 'fc-hatch'} /> : null}
             {cell.last ? <TrigPoint className="fc-trig" /> : null}
-            {cell.ground > 0 ? <span className="fc-ground">{cell.ground}</span> : null}
+            {cell.ground > 0 ? <span className={cell.storm ? 'fc-ground lost' : 'fc-ground'}>{cell.ground}</span> : null}
             {cell.crateNow !== null ? (
               <span className="fc-crate">
                 <Parachute />+{cell.crateNow}

@@ -67,6 +67,16 @@ describe('game screen', () => {
     expect(game(runAfter(1, {}, { fog: true }))).not.toContain('strongest there');
   });
 
+  it('keeps the map key on screen for a first run', () => {
+    expect(game(runAfter(1, { coach: true }))).toContain('class="fc-game coached"');
+    expect(game(runAfter(1))).toContain('class="fc-game"');
+  });
+
+  it('dims gear the storm has taken', () => {
+    expect(game(runAfter(0))).not.toContain('fc-ground lost');
+    expect(game(runAfter(3))).toContain('fc-ground lost');
+  });
+
   it('shows an error without losing the board', () => {
     const markup = game(runAfter(1), null, 'Something went wrong. Try again.');
     expect(markup).toContain('Something went wrong. Try again.');

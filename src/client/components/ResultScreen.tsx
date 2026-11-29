@@ -3,7 +3,7 @@ import { configFor } from '../../shared/engine/config';
 import { cellLabel, type Cell } from '../../shared/engine/grid';
 import type { ResultsView, RunSnapshot } from '../../shared/protocol';
 import { TWIST_INFO } from '../../shared/twists';
-import { bearing, centre } from '../boardModel';
+import { bearing, centre, sideBySide } from '../boardModel';
 import { leaderLine, nextIslandIn, nextTimeLine, ordinal, routeSteps, whyLine } from '../copy';
 import { IslandMap } from './IslandMap';
 import { Heart, TrigPoint } from './icons';
@@ -29,6 +29,7 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice }
 
   const stops = rounds.flatMap((round) => (round.cell === null ? [] : [{ round: round.round, cell: round.cell }]));
   const steps = routeSteps(snapshot);
+  const nudges = sideBySide(stops.map((stop) => stop.cell));
   const landings = results?.landings ?? null;
   const showLandings = view === 'landings' && landings !== null;
   const busiest = landings ? landings.reduce((best, total, cell) => (total > (landings[best] ?? 0) ? cell : best), 0) : 0;
@@ -106,7 +107,7 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice }
           {showLandings
             ? null
             : stops.map((stop, index) => (
-                <span key={`stop-${stop.round}`} className="fc-stop" style={at(stop.cell)}>
+                <span key={`stop-${stop.round}`} className="fc-stop" style={{ ...at(stop.cell), transform: `translateX(${nudges[index] ?? 0}px)` }}>
                   {steps[index]?.tag}
                 </span>
               ))}

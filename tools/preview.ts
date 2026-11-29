@@ -21,6 +21,11 @@ const others = ['saltmarsh', 'pine_and_tar', 'quiet_otter', 'drift_marlow'];
 for (const [index, name] of others.entries()) await playOut(service, player(name), islandId, index % 2 === 0 ? greedy : reckless);
 
 const app = new Hono();
+// The build does not put a hash in file names, so a cached file from an older build would break the page.
+app.use('/*', async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'no-store');
+});
 app.route(
   '/api',
   createGameApi({

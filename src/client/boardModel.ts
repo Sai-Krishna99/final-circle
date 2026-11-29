@@ -73,3 +73,14 @@ export function bearing(from: Cell, to: Cell): { length: number; angle: number }
   const dy = (rowOf(to) - rowOf(from)) * STEP;
   return { length: Math.hypot(dx, dy), angle: (Math.atan2(dy, dx) * 180) / Math.PI };
 }
+
+/**
+ * Sideways nudges, in pixels, for markers drawn on a list of squares, so that markers sharing a
+ * square sit next to each other instead of on top of one another.
+ */
+export function sideBySide(cells: readonly Cell[], spacing = 14): number[] {
+  return cells.map((cell, index) => {
+    const sharing = cells.flatMap((other, at) => (other === cell ? [at] : []));
+    return (sharing.indexOf(index) - (sharing.length - 1) / 2) * spacing;
+  });
+}

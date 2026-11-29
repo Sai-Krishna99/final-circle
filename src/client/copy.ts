@@ -76,7 +76,7 @@ export function crateLine(view: RoundView, seats: readonly SeatName[]): string |
       const where = cellLabel(crate.cell);
       if (crate.takers.length === 1) return `Crate: ${nameOf(seats, crate.takers[0] as number)} took it at ${where}.`;
       if (crate.takers.length > 1) return `Crate: ${crate.takers.length} players split it at ${where}.`;
-      return `Crate: nobody reached ${where}. It is still there.`;
+      return `Crate: nobody reached ${where}. The storm has it now.`;
     });
   return lines.length > 0 ? lines.join(' ') : null;
 }

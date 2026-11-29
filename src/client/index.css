@@ -318,6 +318,10 @@ body {
   background: var(--amber);
   border: 1px solid var(--amber-ink);
 }
+/* Gear the storm has closed over can no longer be reached. */
+.fc-ground.lost {
+  opacity: 0.45;
+}
 .fc-crate {
   position: absolute;
   right: calc(var(--u) * 3);
@@ -352,7 +356,7 @@ body {
   padding: calc(var(--u) * 1) calc(var(--u) * 3);
   border-radius: 3px;
   font: 600 max(9.5px, calc(var(--u) * 11)) / 1 var(--label);
-  color: var(--ink2);
+  color: var(--ink);
 }
 .fc-max.hot {
   background: var(--ink);
@@ -590,6 +594,16 @@ body {
   }
   .fc-key {
     display: none;
+  }
+}
+
+/* A first-time player keeps the key for as long as the window can spare the row. */
+@media (min-height: 700px) and (max-height: 775px) {
+  .fc-game.coached {
+    --side: min(100vw - 40px, 100dvh - 426px, 420px);
+  }
+  .fc-game.coached .fc-key {
+    display: flex;
   }
 }
 
