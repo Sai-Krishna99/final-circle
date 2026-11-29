@@ -73,9 +73,11 @@ export const GameScreen = ({ snapshot, selected, busy, error, onSelect, onConfir
           <i style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--ink)' }} />
           players
         </span>
-        <span>
-          <b>▲6</b>strongest there
-        </span>
+        {board.fog ? null : (
+          <span>
+            <b>▲6</b>strongest there
+          </span>
+        )}
         <span>
           <i style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--amber)', border: '1px solid var(--amber-ink)' }} />
           gear on the ground

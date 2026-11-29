@@ -3,7 +3,7 @@ import { newMatch } from '../shared/engine/match';
 import { flatIsland, smallConfig } from '../shared/engine/testing';
 import type { BoardRow, RunOutcome, RunSnapshot, SeatName, StartCard } from '../shared/protocol';
 import { boardView, type RosterEntry, type RoundView } from '../shared/view';
-import { actionLabel, briefing, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, outcomeLine, playLabel, roundLabel, routeSteps, squareIntel, whyLine } from './copy';
+import { actionLabel, briefing, coachLine, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, playLabel, roundLabel, routeSteps, squareIntel, whyLine } from './copy';
 
 const seats: SeatName[] = [
   { name: 'you', house: false },
@@ -98,16 +98,6 @@ describe('crateLine', () => {
   });
 });
 
-describe('outcomeLine', () => {
-  it('reports a win, a shared win and a placing', () => {
-    expect(outcomeLine(outcome({ place: 1, gear: 9, winners: [0] }), seats)).toBe('You won with 9 gear.');
-    expect(outcomeLine(outcome({ place: 1, shared: true, gear: 9, winners: [0, 1] }), seats)).toBe('Joint 1st with ann on 9 gear.');
-    expect(outcomeLine(outcome({ place: 1, shared: true, gear: 0, winners: [0, 1, 2, 3] }), seats)).toBe('Joint 1st with ann and 2 others on 0 gear.');
-    expect(outcomeLine(outcome({ place: 5, gear: 3, winners: [1] }), seats)).toBe('5th of 24 with 3 gear. ann won.');
-    expect(outcomeLine(outcome({ place: 3, shared: true, gear: 3, winners: [1, 3] }), seats)).toBe('Joint 3rd of 24 with 3 gear. ann and 1 other shared the win.');
-  });
-});
-
 describe('briefing', () => {
   const crates = [
     { round: 1, cell: 8, gear: 3 },
@@ -169,7 +159,7 @@ describe('squareIntel', () => {
 describe('result explanations', () => {
   const board = boardView({ ...newMatch(flatIsland(), smallConfig(4)), round: 5, position: [24, 24, 24, 24] }, 0);
   const snap = (rounds: RoundView[], result: Partial<RunOutcome>): RunSnapshot => ({
-    island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none' },
+    island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none', lastSquare: 24 },
     practice: false,
     coach: false,
     seats,
@@ -184,6 +174,7 @@ describe('result explanations', () => {
     expect(whyLine(snap([last], { place: 1, gear: 9, winners: [0] }))).toBe('You had the most gear on the last square: 9.');
     const level = view([entry(0, 9), entry(1, 9)], { round: 4, cell: 24 });
     expect(whyLine(snap([level], { place: 1, shared: true, gear: 9, winners: [0, 1] }))).toBe('You finished level with ann on gear and hearts.');
+    expect(whyLine(snap([level], { place: 1, gear: 9, winners: [0] }))).toBe('You were level with ann on 9 gear on the last square, and had more hearts left.');
   });
 
   it('names the round and the player that put you out', () => {
@@ -191,8 +182,6 @@ describe('result explanations', () => {
     expect(whyLine(snap([fatal], { place: 20 }))).toBe('You went out on Move 2: ann had 6 gear to your 2.');
     const atTheEnd = view([entry(2, 10), entry(0, 0, { hurt: true, out: true })], { round: 4, cell: 24 });
     expect(whyLine(snap([atTheEnd], { place: 12 }))).toBe('You went out on the last square: House Heron had 10 gear to your 0.');
-    const atTheStart = view([entry(1, 0), entry(3, 0), entry(0, 0, { hurt: true, out: true })], { round: 0, cell: 24 });
-    expect(whyLine(snap([atTheStart], { place: 24 }))).toBe('You went out on landing: 2 players had 0 gear to your 0.');
   });
 
   it('explains a heart lost on the last square', () => {
@@ -208,8 +197,8 @@ describe('result explanations', () => {
   it('points at the biggest crate you did not take and how far away you were', () => {
     const missed = view([entry(0, 2)], { round: 3, cell: 23, crates: [{ cell: 12, gear: 8, takers: [1], contenders: 2 }] });
     const small = view([entry(0, 2)], { round: 2, cell: 24, crates: [{ cell: 26, gear: 4, takers: [], contenders: 0 }] });
-    expect(nextTimeLine(snap([small, missed], {}))).toBe('The +8 crate on F2 was 3 squares from where you stood on Move 3. ann took it.');
-    expect(nextTimeLine(snap([small], {}))).toBe('The +4 crate on F4 was 2 squares from where you stood on Move 2. Nobody took it.');
+    expect(nextTimeLine(snap([small, missed], {}))).toBe('The +8 crate on F2 was 2 squares from you when Move 3 began. ann took it.');
+    expect(nextTimeLine(snap([small], {}))).toBe('The +4 crate on F4 was 2 squares from you when Move 2 began. Nobody took it.');
   });
 
   it('says so when you reached a crate and someone stronger took it', () => {
@@ -240,6 +229,28 @@ describe('result explanations', () => {
     expect(nextTimeLine(snap([hurt, quiet], {}))).toBe('You lost a heart on C2 in Move 1. Check the ▲ number before you share a square.');
     expect(nextTimeLine(snap([quiet], {}))).toBe('A clean run. Try a practice run to test a different route.');
   });
+
+  it('only gives advice the player could have acted on', () => {
+    const hurt = view([entry(1, 6), entry(0, 2, { hurt: true })], { round: 1, cell: 9 });
+    const foggy = { ...snap([hurt, quiet], {}), board: { ...board, fog: true } };
+    expect(nextTimeLine(foggy)).toBe('You lost a heart on C2 in Move 1. In fog you cannot see gear, so a crowded square is a gamble.');
+    const last = view([entry(2, 13), entry(0, 9, { hurt: true })], { round: 4, cell: 24 });
+    expect(nextTimeLine(snap([quiet, last], {}))).toBe('You lost a heart on the last square. Whoever holds the most gear there is never hurt, so arrive with more.');
+  });
+});
+
+describe('coachLine', () => {
+  const fresh = newMatch(flatIsland(), smallConfig(2));
+
+  it('gives the core rule before the first tap', () => {
+    expect(coachLine(boardView(fresh, 0), false)).toBe('The numbers on the map are gear. The most gear on a square takes everything there, and anyone with less loses a heart.');
+  });
+
+  it('explains a square being weighed up, and the goal between moves', () => {
+    const moving = boardView({ ...fresh, round: 2, position: [17, 30] }, 0);
+    expect(coachLine(moving, true)).toBe('Gear is compared before anyone picks up, so a crate cannot save you from a stronger player.');
+    expect(coachLine(moving, false)).toBe('Tap a ringed square to plan your move. Reach the last square with the most gear to win.');
+  });
 });
 
 describe('small labels', () => {
@@ -250,7 +261,7 @@ describe('small labels', () => {
 
   it('labels the start button for each visitor', () => {
     const card = (overrides: Partial<StartCard>): StartCard => ({
-      island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none' },
+      island: { id: '2026-12-01', number: 1, name: 'Stone Strand', twist: 'none', lastSquare: 24 },
       played: 0,
       loggedIn: true,
       yours: null,

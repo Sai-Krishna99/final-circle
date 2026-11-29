@@ -35,6 +35,8 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice }
   const fullHearts = Math.max(configFor(island.twist).hearts, outcome.hearts);
   const me = seats[0]?.name;
   const rank = results?.yours?.rank ?? null;
+  // Five rows at most: the player's own row takes the last place when they are further down.
+  const listed = rank !== null && rank > TOP ? TOP - 1 : TOP;
 
   return (
     <main className="fc-game fc-result">
@@ -51,11 +53,11 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice }
       <section className="fc-outcome">
         <div className="fc-head">
           <div className="fc-place">
-            <span>
-              {outcome.shared ? 'Joint ' : ''}
-              {ordinal(outcome.place)}
+            <span>{ordinal(outcome.place)}</span>
+            <span className="fc-place-notes">
+              {outcome.shared ? <span className="fc-cap">Joint</span> : null}
+              <span className="fc-cap">of {outcome.players}</span>
             </span>
-            <span className="fc-cap">of {outcome.players}</span>
           </div>
           <div className="fc-stats">
             <div className="fc-stat">
@@ -145,7 +147,7 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice }
             <span className="fc-cap">{results.played} played</span>
           </div>
           <ol className="fc-rows">
-            {results.leaderboard.slice(0, TOP).map((row, index) => (
+            {results.leaderboard.slice(0, listed).map((row, index) => (
               <li key={`${row.username}-${index}`} className={row.username === me ? 'fc-row mine' : 'fc-row'}>
                 <span className="fc-rank">{index + 1}</span>
                 <span className="fc-who">{row.username}</span>

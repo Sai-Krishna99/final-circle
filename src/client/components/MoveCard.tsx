@@ -33,7 +33,7 @@ export const MoveCard = ({ snapshot, selected }: MoveCardProps) => {
   if (lastRound) {
     return (
       <div className="fc-card">
-        <RoundCard view={lastRound} seats={seats} ahead={briefing(board)} />
+        <RoundCard view={lastRound} seats={seats} ahead={briefing(board)} coach={coach ? coachLine(board, false) : null} />
       </div>
     );
   }

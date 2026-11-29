@@ -1,4 +1,4 @@
-import type { RunSnapshot } from '../shared/protocol';
+import type { ResultsView, RunSnapshot } from '../shared/protocol';
 import { ApiFailure } from './api';
 
 /**
@@ -13,4 +13,10 @@ export async function withRecovery(work: () => Promise<RunSnapshot>, reload: () 
     if (failure instanceof ApiFailure && failure.code === 'state') return { snapshot: await reload(), recovered: true };
     throw failure;
   }
+}
+
+/** The leaderboard for a finished run. A run still shows its result when this cannot be loaded. */
+export async function resultsFor(snapshot: RunSnapshot, load: () => Promise<ResultsView>): Promise<ResultsView | null> {
+  if (!snapshot.outcome) return null;
+  return load().catch(() => null);
 }

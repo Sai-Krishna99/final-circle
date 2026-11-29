@@ -1,10 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ResultsView, RunSnapshot, StartCard } from '../shared/protocol';
+import { centre } from './boardModel';
 import { GameScreen } from './components/GameScreen';
 import { ResultScreen } from './components/ResultScreen';
+import { RoundCard } from './components/RoundCard';
 import { StartCardView } from './components/StartCardView';
-import { runAfter } from './fixtures';
+import { SEATS, runAfter } from './fixtures';
 
 const noop = (): void => undefined;
 const game = (snapshot: RunSnapshot, selected: number | null = null, error: string | null = null): string =>
@@ -44,10 +46,25 @@ describe('game screen', () => {
     expect(count(game(snapshot), 'class="fc-pin')).toBe(snapshot.board.standing - 1);
   });
 
-  it('coaches a first run and stays quiet afterwards', () => {
+  it('coaches a first run at every step and stays quiet afterwards', () => {
+    expect(game(runAfter(0, { coach: true }))).toContain('The most gear on a square takes everything there');
     expect(game(runAfter(1, { coach: true }), runAfter(1).board.legal[0] as number)).toContain('First run:');
-    expect(game(runAfter(0, { coach: true }))).toContain('First run:');
+    expect(game(runAfter(1, { coach: true }))).toContain('First run:');
     expect(game(runAfter(0))).not.toContain('First run:');
+    expect(game(runAfter(1))).not.toContain('First run:');
+  });
+
+  it('reports the crate before the list of players, so it is never the line that gets cut', () => {
+    const view = { round: 3, cell: 17, prize: 0, roster: [{ seat: 1, gearBefore: 6, gained: 0, hurt: false, out: false }, { seat: 0, gearBefore: 2, gained: 0, hurt: true, out: false }], crates: [{ cell: 12, gear: 8, takers: [3], contenders: 2 }] };
+    const markup = renderToStaticMarkup(<RoundCard view={view} seats={SEATS} ahead={['The most gear there wins.']} coach={null} />);
+    expect(markup.indexOf('Crate: bob took it at F2.')).toBeGreaterThan(-1);
+    expect(markup.indexOf('Crate: bob took it at F2.')).toBeLessThan(markup.indexOf('fc-rows'));
+    expect(markup.indexOf('fc-rows')).toBeLessThan(markup.indexOf('The most gear there wins.'));
+  });
+
+  it('does not explain a symbol the fog has removed', () => {
+    expect(game(runAfter(1))).toContain('strongest there');
+    expect(game(runAfter(1, {}, { fog: true }))).not.toContain('strongest there');
   });
 
   it('shows an error without losing the board', () => {
@@ -107,6 +124,24 @@ describe('result screen', () => {
     expect(markup).not.toContain('played');
   });
 
+  it('keeps a joint place on one line by setting the word small', () => {
+    const markup = screen({ ...finished, outcome: { ...finished.outcome!, shared: true, place: 18 } }, results);
+    expect(markup).toContain('<span class="fc-cap">Joint</span>');
+    expect(markup).toContain('<span>18th</span>');
+  });
+
+  it('never lists more than five leaderboard rows, the player included', () => {
+    const long: ResultsView = {
+      ...results,
+      leaderboard: ['ann', 'bob', 'cat', 'dan', 'eve', 'fay'].map((name, index) => row(name, index + 1, 9 - index)),
+      yours: { ...row('you', 9, 1), route: [10, 10, 10, 10], rank: 9 },
+    };
+    const markup = screen(finished, long);
+    expect(count(markup, 'class="fc-row"') + count(markup, 'class="fc-row mine"')).toBe(5);
+    expect(count(markup, 'class="fc-row mine"')).toBe(1);
+    expect(markup).not.toContain('>eve<');
+  });
+
   it('says so when a practice run could not be started', () => {
     expect(screen(finished, results, 'Something went wrong. Try again.')).toContain('Something went wrong. Try again.');
   });
@@ -120,7 +155,7 @@ describe('result screen', () => {
 
 describe('start card', () => {
   const card = (overrides: Partial<StartCard> = {}): StartCard => ({
-    island: { id: '2026-12-04', number: 4, name: 'Stone Strand', twist: 'heavy-drop' },
+    island: { id: '2026-12-04', number: 4, name: 'Stone Strand', twist: 'heavy-drop', lastSquare: 18 },
     played: 17,
     loggedIn: true,
     yours: null,
@@ -140,7 +175,8 @@ describe('start card', () => {
     expect(markup).toContain('The last crate is worth 8.');
     expect(markup).toContain('17');
     expect(markup).toContain('drift_marlow');
-    expect(markup).toContain('won the island before with 14 gear');
+    expect(markup).toContain('won the previous island with 14 gear');
+    expect(markup).toContain('Five rounds, about a minute.');
     expect(markup).toContain('3 days');
     expect(markup).toContain('Play this island');
   });
@@ -148,7 +184,7 @@ describe('start card', () => {
   it('leaves out what it does not know', () => {
     const markup = start(card({ played: 0, yesterday: null, streak: 1 }));
     expect(markup).toContain('Be the first to land');
-    expect(markup).not.toContain('won the island before');
+    expect(markup).not.toContain('won the previous island');
     expect(markup).not.toContain('your streak');
   });
 
@@ -158,6 +194,13 @@ describe('start card', () => {
     const done = start(card({ yours: { username: 'you', place: 2, shared: true, gear: 9, hearts: 1, late: false } }));
     expect(done).toContain('See your result');
     expect(done).toContain('You finished joint 2nd with 9 gear.');
+  });
+
+  it('draws the island itself, with the last square where it really is', () => {
+    const markup = start(card());
+    expect(count(markup, 'fc-ring')).toBeGreaterThan(6);
+    expect(markup).toContain(`left:${centre(18).x}%;top:${centre(18).y}%`);
+    expect(count(start(null), 'fc-ring')).toBe(0);
   });
 
   it('says so while loading and when the island cannot be loaded', () => {

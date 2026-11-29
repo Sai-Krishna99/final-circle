@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { RunSnapshot } from '../shared/protocol';
+import type { ResultsView, RunSnapshot } from '../shared/protocol';
 import { ApiFailure } from './api';
-import { withRecovery } from './flow';
+import { resultsFor, withRecovery } from './flow';
 
 const snapshot = (round: number): RunSnapshot => ({ board: { round } } as RunSnapshot);
 
@@ -33,5 +33,25 @@ describe('withRecovery', () => {
     await expect(
       withRecovery(async () => { throw new ApiFailure('state', 'out of step'); }, async () => { throw new ApiFailure('server', 'Something went wrong. Try again.'); }),
     ).rejects.toThrow('Something went wrong. Try again.');
+  });
+});
+
+describe('resultsFor', () => {
+  const finished = { outcome: { place: 1 } } as RunSnapshot;
+  const unfinished = { outcome: null } as RunSnapshot;
+  const loaded = { played: 3 } as ResultsView;
+
+  it('loads the leaderboard for a finished run', async () => {
+    expect(await resultsFor(finished, async () => loaded)).toBe(loaded);
+  });
+
+  it('does not ask for a leaderboard while the run is still going', async () => {
+    let asked = 0;
+    expect(await resultsFor(unfinished, async () => { asked++; return loaded; })).toBeNull();
+    expect(asked).toBe(0);
+  });
+
+  it('still lets the result show when the leaderboard cannot be loaded', async () => {
+    expect(await resultsFor(finished, async () => { throw new TypeError('Failed to fetch'); })).toBeNull();
   });
 });

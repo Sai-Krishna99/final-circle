@@ -49,7 +49,7 @@ const LEADERBOARD_SIZE = 20;
 const WINNER_SEARCH = 100;
 
 function summaryOf(daily: DailyIsland): IslandSummary {
-  return { id: daily.id, number: daily.number, name: daily.name, twist: daily.twist };
+  return { id: daily.id, number: daily.number, name: daily.name, twist: daily.twist, lastSquare: daily.island.lastSquare };
 }
 
 function seatName(seat: Seat, run: RunRecord): SeatName {
@@ -224,12 +224,12 @@ export class GameService {
     };
   }
 
-  /** The island for an id, under the rules it was first opened with. Throws if the id is not a date or its day has not started. */
   /** A player is coached until they have finished one official run. */
   private async coaching(session: Session, practice: boolean): Promise<boolean> {
     return !practice && (await this.store.getStats(session.userId)).runs === 0;
   }
 
+  /** The island for an id, under the rules it was first opened with. Throws if the id is not a date or its day has not started. */
   private async island(islandId: string, now: number): Promise<DailyIsland> {
     if (now < opensAt(islandId)) throw new RunStateError('This island has not opened yet.');
     const rules = await this.store.pinIslandRules(islandId, dailyRules(islandId));

@@ -9,6 +9,8 @@ export interface IslandSummary {
   number: number;
   name: string;
   twist: TwistId;
+  /** Marked on the map from the start, so it is no secret. */
+  lastSquare: Cell;
 }
 
 export interface SeatName {

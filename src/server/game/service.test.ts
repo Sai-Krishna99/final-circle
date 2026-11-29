@@ -32,7 +32,7 @@ describe('open', () => {
     expect(snapshot.practice).toBe(false);
     expect(snapshot.seats).toHaveLength(24);
     expect(snapshot.seats[0]).toEqual({ name: 'ann', house: false });
-    expect(snapshot.island).toEqual({ id: DAY1, number: 1, name: dailyIsland(keyed, DAY1).name, twist: 'none' });
+    expect(snapshot.island).toEqual({ id: DAY1, number: 1, name: dailyIsland(keyed, DAY1).name, twist: 'none', lastSquare: dailyIsland(keyed, DAY1).island.lastSquare });
   });
 
   it('fills an island nobody has played with labelled house players', async () => {

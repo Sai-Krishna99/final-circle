@@ -26,4 +26,15 @@ describe('terrain', () => {
   it('still draws an island when there is no last square to centre on', () => {
     expect(terrain('2026-12-01', null).length).toBeGreaterThan(6);
   });
+
+  it('keeps the smaller hill clear of the last square, even when that is in the middle', () => {
+    for (const summit of [16, 17, 18, 23, 24, 25, 30, 31, 32]) {
+      for (let day = 1; day <= 9; day++) {
+        const hill = terrain(`2026-12-0${day}`, summit).at(-3)!;
+        const top = centre(summit);
+        const apart = Math.hypot(hill.left + hill.width / 2 - top.x, hill.top + hill.height / 2 - top.y);
+        expect(apart).toBeGreaterThanOrEqual(38);
+      }
+    }
+  });
 });

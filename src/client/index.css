@@ -88,7 +88,7 @@ body {
 
 /* Game screen: one column that fills the window and never scrolls. */
 .fc-game {
-  --side: min(100vw - 40px, 100dvh - 392px, 420px);
+  --side: min(100vw - 40px, 100dvh - 426px, 420px);
   height: 100dvh;
   width: 100%;
   max-width: 460px;
@@ -307,7 +307,7 @@ body {
   display: flex;
   align-items: center;
   gap: calc(var(--u) * 2);
-  font: 600 calc(var(--u) * 13) / 1 var(--label);
+  font: 600 max(10px, calc(var(--u) * 13)) / 1 var(--label);
   color: var(--amber-ink);
 }
 .fc-ground::before {
@@ -330,7 +330,7 @@ body {
   background: var(--amber);
   color: var(--chip-ink);
   border: 1px solid var(--chip-ink);
-  font: 700 calc(var(--u) * 12) / 1 var(--label);
+  font: 700 max(9.5px, calc(var(--u) * 12)) / 1 var(--label);
 }
 .fc-crate svg {
   width: calc(var(--u) * 12);
@@ -351,7 +351,7 @@ body {
   bottom: calc(var(--u) * 3);
   padding: calc(var(--u) * 1) calc(var(--u) * 3);
   border-radius: 3px;
-  font: 600 calc(var(--u) * 11) / 1 var(--label);
+  font: 600 max(9.5px, calc(var(--u) * 11)) / 1 var(--label);
   color: var(--ink2);
 }
 .fc-max.hot {
@@ -450,9 +450,18 @@ body {
   border-radius: 3px;
   padding: 10px 12px;
   box-sizing: border-box;
+  /* A wrapping column: a line that does not fit moves to a second column, which is clipped.
+     So the card loses whole lines from the end and never shows half of one. */
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  /* The column gap is wider than the padding, so the second column starts outside the card. */
+  gap: 6px 32px;
+}
+.fc-card > * {
+  flex: none;
+  width: 100%;
+  box-sizing: border-box;
 }
 .fc-lead {
   margin: 0;
@@ -574,10 +583,10 @@ body {
   cursor: default;
 }
 
-/* Short windows: drop the key before anything is squeezed. */
-@media (max-height: 700px) {
+/* The card under the map always gets about 200px. Below 776px the key gives up its row first. */
+@media (max-height: 775px) {
   .fc-game {
-    --side: min(100vw - 40px, 100dvh - 366px, 420px);
+    --side: min(100vw - 40px, 100dvh - 400px, 420px);
   }
   .fc-key {
     display: none;
@@ -588,12 +597,6 @@ body {
 @media (max-height: 620px) {
   .fc-game {
     --side: min(100vw - 40px, 100dvh - 304px, 420px);
-  }
-  .fc-card .fc-rows,
-  .fc-card .fc-list,
-  .fc-card .fc-note,
-  .fc-card .fc-coach {
-    display: none;
   }
 }
 
@@ -658,7 +661,7 @@ body {
 
 /* Result screen. Shares the game column; its map is a smaller sheet beside the route. */
 .fc-result {
-  --side: clamp(150px, min(58vw, 100dvh - 450px), 252px);
+  --side: clamp(150px, min(58vw, 100dvh - 470px), 252px);
   overflow-y: auto;
 }
 .fc-tag {
@@ -680,9 +683,19 @@ body {
   letter-spacing: 0.01em;
   text-transform: uppercase;
 }
+.fc-place-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 4px;
+}
 .fc-place .fc-cap {
   font-size: 13px;
-  padding-bottom: 4px;
+}
+@media (max-height: 700px) {
+  .fc-place {
+    font-size: 48px;
+  }
 }
 .fc-review {
   display: flex;
@@ -846,13 +859,14 @@ body {
   outline: 1.5px solid var(--ink);
   container-type: size;
 }
-/* The sheet always covers the frame, with the last square a little right of centre. */
+/* The island's own map, large enough to cover the frame wherever its last square is, and slid
+   so that square (--sx, --sy) sits a little right of centre. */
 .fc-hero .fc-map {
-  --side: calc(max(100cqw, 100cqh) * 1.25);
+  --side: calc(max(100cqw, 100cqh) * 1.6);
   position: absolute;
   left: 56%;
   top: 46%;
-  transform: translate(-62%, -42%);
+  transform: translate(calc(var(--sx) * -1), calc(var(--sy) * -1));
   outline: 0;
 }
 .fc-plate {

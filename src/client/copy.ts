@@ -1,6 +1,6 @@
 import { LAST_ROUND } from '../shared/engine/config';
 import { cellLabel, distance, type Cell } from '../shared/engine/grid';
-import type { BoardRow, RunOutcome, RunSnapshot, SeatName, StartCard } from '../shared/protocol';
+import type { BoardRow, RunSnapshot, SeatName, StartCard } from '../shared/protocol';
 import type { BoardView, RoundView } from '../shared/view';
 import { othersAt } from './boardModel';
 
@@ -81,19 +81,6 @@ export function crateLine(view: RoundView, seats: readonly SeatName[]): string |
   return lines.length > 0 ? lines.join(' ') : null;
 }
 
-export function outcomeLine(outcome: RunOutcome, seats: readonly SeatName[]): string {
-  const rivals = outcome.winners.filter(seat => seat !== 0);
-  const first = rivals.length > 0 ? nameOf(seats, rivals[0] as number) : 'Nobody';
-  if (outcome.place === 1) {
-    if (!outcome.shared) return `You won with ${outcome.gear} gear.`;
-    const company = rivals.length > 1 ? `${first} and ${others(rivals.length - 1)}` : first;
-    return `Joint 1st with ${company} on ${outcome.gear} gear.`;
-  }
-  const place = `${outcome.shared ? 'Joint ' : ''}${ordinal(outcome.place)} of ${outcome.players} with ${outcome.gear} gear.`;
-  const winner = rivals.length > 1 ? `${first} and ${others(rivals.length - 1)} shared the win.` : `${first} won.`;
-  return `${place} ${winner}`;
-}
-
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /** What the player should know before choosing, when no square is selected. */
@@ -150,19 +137,25 @@ export function whyLine(snapshot: RunSnapshot): string {
   const fatal = rounds.find(view => mine(view)?.out);
   if (fatal) {
     const rival = strongestRival(fatal, seats);
-    const when = fatal.round === 0 ? 'landing' : fatal.round === LAST_ROUND ? 'the last square' : roundLabel(fatal.round);
+    const when = fatal.round === LAST_ROUND ? 'the last square' : roundLabel(fatal.round);
     return `You went out on ${when}: ${rival.name} had ${rival.gear} gear to your ${mine(fatal)?.gearBefore ?? 0}.`;
   }
 
   const rivals = outcome.winners.filter(seat => seat !== 0);
   const first = rivals.length > 0 ? nameOf(seats, rivals[0] as number) : 'Nobody';
-  if (outcome.place === 1) {
-    if (!outcome.shared) return `You had the most gear on the last square: ${outcome.gear}.`;
-    return `You finished level with ${rivals.length > 1 ? `${first} and ${others(rivals.length - 1)}` : first} on gear and hearts.`;
-  }
-
   const last = rounds.find(view => view.round === LAST_ROUND);
   const me = last ? mine(last) : undefined;
+  if (outcome.place === 1) {
+    if (outcome.shared) return `You finished level with ${rivals.length > 1 ? `${first} and ${others(rivals.length - 1)}` : first} on gear and hearts.`;
+    // Level on gear with someone who had fewer hearts: the win came from hearts, not gear.
+    const level = last && me ? last.roster.filter(entry => entry.seat !== 0 && entry.gearBefore === me.gearBefore) : [];
+    if (me && level.length > 0) {
+      const who = level.length === 1 ? nameOf(seats, (level[0] as (typeof level)[number]).seat) : `${level.length} players`;
+      return `You were level with ${who} on ${me.gearBefore} gear on the last square, and had more hearts left.`;
+    }
+    return `You had the most gear on the last square: ${outcome.gear}.`;
+  }
+
   if (last && me?.hurt) {
     const rival = strongestRival(last, seats);
     return `On the last square ${rival.name} had ${rival.gear} gear to your ${me.gearBefore}, so you lost a heart.`;
@@ -171,30 +164,39 @@ export function whyLine(snapshot: RunSnapshot): string {
   return `${first} finished ahead of you.`;
 }
 
-/** One thing to try on the next run. */
+/** One thing to try on the next run. Only advice the player could have acted on. */
 export function nextTimeLine(snapshot: RunSnapshot): string {
-  const { rounds, seats } = snapshot;
-  let missed: { view: RoundView; cell: Cell; gear: number; takers: number[] } | null = null;
-  for (const view of rounds) {
-    if (view.cell === null) continue;
+  const { rounds, seats, board } = snapshot;
+  const mine = (view: RoundView) => view.roster.find(entry => entry.seat === 0);
+
+  let missed: { view: RoundView; from: Cell; cell: Cell; gear: number; takers: number[] } | null = null;
+  rounds.forEach((view, index) => {
+    if (view.cell === null) return;
     for (const crate of view.crates) {
       if (crate.takers.includes(0)) continue;
-      if (!missed || crate.gear >= missed.gear) missed = { view, cell: crate.cell, gear: crate.gear, takers: crate.takers };
+      // Measured from where the player stood when the move began, which is what decided their reach.
+      const from = rounds[index - 1]?.cell ?? view.cell;
+      if (!missed || crate.gear >= missed.gear) missed = { view, from, cell: crate.cell, gear: crate.gear, takers: crate.takers };
     }
-  }
+  });
   if (missed) {
-    const where = `+${missed.gear} crate on ${cellLabel(missed.cell)}`;
-    const taker = missed.takers.length === 1 ? nameOf(seats, missed.takers[0] as number) : `${missed.takers.length} players`;
-    const far = distance(missed.view.cell as Cell, missed.cell);
-    if (far === 0) return `You reached the ${where}, but ${taker} had more gear. Arrive stronger, or pick a quieter square.`;
-    const fate = missed.takers.length === 0 ? 'Nobody took it.' : missed.takers.length === 1 ? `${taker} took it.` : `${taker} split it.`;
-    return `The ${where} was ${plural(far, 'square')} from where you stood on ${roundLabel(missed.view.round)}. ${fate}`;
+    const { view, from, cell, gear, takers } = missed as { view: RoundView; from: Cell; cell: Cell; gear: number; takers: number[] };
+    const where = `+${gear} crate on ${cellLabel(cell)}`;
+    const taker = takers.length === 1 ? nameOf(seats, takers[0] as number) : `${takers.length} players`;
+    if (view.cell === cell) return `You reached the ${where}, but ${taker} had more gear. Arrive stronger, or pick a quieter square.`;
+    const fate = takers.length === 0 ? 'Nobody took it.' : takers.length === 1 ? `${taker} took it.` : `${taker} split it.`;
+    const far = distance(from, cell);
+    if (far === 0) return `You walked away from the ${where} on ${roundLabel(view.round)}. ${fate}`;
+    return `The ${where} was ${plural(far, 'square')} from you when ${roundLabel(view.round)} began. ${fate}`;
   }
 
-  const hurt = rounds.find(view => view.roster.find(entry => entry.seat === 0)?.hurt);
-  if (hurt && hurt.cell !== null) {
-    const where = hurt.round === 0 ? `landing on ${cellLabel(hurt.cell)}` : hurt.round === LAST_ROUND ? 'on the last square' : `on ${cellLabel(hurt.cell)} in ${roundLabel(hurt.round)}`;
-    return `You lost a heart ${where}. Check the ▲ number before you share a square.`;
+  const early = rounds.find(view => view.cell !== null && view.round !== LAST_ROUND && mine(view)?.hurt);
+  if (early && early.cell !== null) {
+    const advice = board.fog ? 'In fog you cannot see gear, so a crowded square is a gamble.' : 'Check the ▲ number before you share a square.';
+    return `You lost a heart on ${cellLabel(early.cell)} in ${roundLabel(early.round)}. ${advice}`;
+  }
+  if (rounds.some(view => view.round === LAST_ROUND && mine(view)?.hurt)) {
+    return 'You lost a heart on the last square. Whoever holds the most gear there is never hurt, so arrive with more.';
   }
   return 'A clean run. Try a practice run to test a different route.';
 }
@@ -219,8 +221,8 @@ export function leaderLine(row: BoardRow): string {
 /** The one line a first-time player is given for where they are in the move. */
 export function coachLine(board: BoardView, choosing: boolean): string {
   if (choosing) return 'Gear is compared before anyone picks up, so a crate cannot save you from a stronger player.';
-  if (board.round === 0) return 'The numbers on the map are gear. Collect more than the others before the last square.';
-  return 'The most gear on a square takes everything there. Anyone with less loses a heart.';
+  if (board.round === 0) return 'The numbers on the map are gear. The most gear on a square takes everything there, and anyone with less loses a heart.';
+  return 'Tap a ringed square to plan your move. Reach the last square with the most gear to win.';
 }
 
 const STOP_TAGS = ['L', '1', '2', '3', '▲'];

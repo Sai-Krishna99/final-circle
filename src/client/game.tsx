@@ -7,7 +7,7 @@ import type { ResultsView, RunSnapshot } from '../shared/protocol';
 import { getResults, getRun, postMove } from './api';
 import { GameScreen } from './components/GameScreen';
 import { ResultScreen } from './components/ResultScreen';
-import { withRecovery } from './flow';
+import { resultsFor, withRecovery } from './flow';
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
 
@@ -30,8 +30,7 @@ export const App = () => {
       setSnapshot(next);
       setSeenAt(Date.now());
       setSelected(null);
-      // The result still shows if the leaderboard cannot be fetched.
-      if (next.outcome) setResults(await getResults().catch(() => null));
+      if (next.outcome) setResults(await resultsFor(next, getResults));
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
@@ -44,7 +43,7 @@ export const App = () => {
     let current = true;
     getRun(false)
       .then(async (next) => {
-        const finished = next.outcome ? await getResults() : null;
+        const finished = await resultsFor(next, getResults);
         if (!current) return;
         setSnapshot(next);
         setSeenAt(Date.now());

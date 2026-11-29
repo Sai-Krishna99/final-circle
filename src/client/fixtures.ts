@@ -1,3 +1,4 @@
+import type { GameConfig } from '../shared/engine/config';
 import { makeIsland } from '../shared/engine/island';
 import { legalMoves, newMatch, resolveRound } from '../shared/engine/match';
 import { smallConfig } from '../shared/engine/testing';
@@ -16,8 +17,8 @@ export const SEATS: SeatName[] = [
 ];
 
 /** A six-player run after the given number of rounds. Seats 0 to 2 land together, so the first round has a roster. */
-export function runAfter(rounds: number, overrides: Partial<RunSnapshot> = {}): RunSnapshot {
-  const config = smallConfig(SEATS.length);
+export function runAfter(rounds: number, overrides: Partial<RunSnapshot> = {}, rules: Partial<GameConfig> = {}): RunSnapshot {
+  const config = smallConfig(SEATS.length, rules);
   const island = makeIsland(11, 12, config);
   let state = newMatch(island, config);
   const views: RoundView[] = [];
@@ -34,7 +35,7 @@ export function runAfter(rounds: number, overrides: Partial<RunSnapshot> = {}): 
     state = result.state;
   }
   return {
-    island: { id: '2026-12-04', number: 4, name: 'Stone Strand', twist: 'heavy-drop' },
+    island: { id: '2026-12-04', number: 4, name: 'Stone Strand', twist: 'heavy-drop', lastSquare: island.lastSquare },
     practice: false,
     coach: false,
     seats: SEATS,

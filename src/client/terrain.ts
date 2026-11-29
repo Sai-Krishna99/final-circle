@@ -56,8 +56,11 @@ export function terrain(seed: string, summit: Cell | null): Ring[] {
     band !== null ? ring(top.x, top.y, width, squash, turn, band) : ring(top.x + between(-1.5, 1.5), top.y + between(-1.5, 1.5), width, squash, turn + between(-4, 4), null),
   );
 
-  const clamp = (value: number): number => Math.min(86, Math.max(14, value));
-  const knollAt = { x: clamp(100 - top.x + between(-10, 10)), y: clamp(100 - top.y + between(-10, 10)) };
+  // The knoll goes towards the corner furthest from the last square, so it never sits on the summit.
+  const corner = { x: top.x < 50 ? 86 : 14, y: top.y < 50 ? 86 : 14 };
+  const reach = Math.hypot(corner.x - top.x, corner.y - top.y);
+  const away = Math.min(between(42, 48), reach);
+  const knollAt = { x: top.x + ((corner.x - top.x) / reach) * away + between(-2, 2), y: top.y + ((corner.y - top.y) / reach) * away + between(-2, 2) };
   const knollTurn = between(-40, 40);
   const knollSquash = between(0.7, 0.85);
   const knoll = KNOLL.map(({ width, band }) => ring(knollAt.x, knollAt.y, width, knollSquash, knollTurn, band));

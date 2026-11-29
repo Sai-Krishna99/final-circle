@@ -8,6 +8,8 @@ type RoundCardProps = {
   seats: SeatName[];
   /** What to expect from the move that comes next. */
   ahead: string[];
+  /** The first-run hint, or null once the player needs none. */
+  coach: string | null;
 };
 
 const SHOWN = 3;
@@ -19,8 +21,12 @@ function fate(entry: RosterEntry): { text: string; tone: string } {
   return { text: 'Held', tone: '' };
 }
 
-/** What happened on the player's square in the round just played, and who else was there. */
-export const RoundCard = ({ view, seats, ahead }: RoundCardProps) => {
+/**
+ * What happened on the player's square in the round just played, and who else was there.
+ * The card drops whole lines from the end when it runs out of room, so the order here is the
+ * order of importance: what happened to the player, the crate, who was there, then what comes next.
+ */
+export const RoundCard = ({ view, seats, ahead, coach }: RoundCardProps) => {
   const line = describeRound(view, seats);
   const crates = crateLine(view, seats);
   const shown = view.roster.length > 1 ? view.roster.slice(0, SHOWN) : [];
@@ -32,6 +38,7 @@ export const RoundCard = ({ view, seats, ahead }: RoundCardProps) => {
         {view.cell !== null ? ` · ${cellLabel(view.cell)}` : ''}
       </span>
       <p className={`fc-lead${line && line.tone !== 'plain' ? ` ${line.tone}` : ''}`}>{line ? line.text : 'You are out. The match plays on without you.'}</p>
+      {crates ? <p className="fc-note">{crates}</p> : null}
       {shown.length > 0 ? (
         <ul className="fc-rows">
           {shown.map((entry) => {
@@ -47,7 +54,12 @@ export const RoundCard = ({ view, seats, ahead }: RoundCardProps) => {
           {hidden > 0 ? <li className="fc-row fc-note">and {hidden} more</li> : null}
         </ul>
       ) : null}
-      <p className="fc-note">{[crates, ...ahead].filter(Boolean).join(' ')}</p>
+      {ahead.length > 0 ? <p className="fc-note">{ahead.join(' ')}</p> : null}
+      {coach ? (
+        <p className="fc-coach">
+          <b>First run:</b> {coach}
+        </p>
+      ) : null}
     </>
   );
 };
