@@ -20,26 +20,24 @@
   "menu": {
     "items": [
       {
-        "label": "Create a new post",
-        "description": "final-circle",
+        "label": "Final Circle: create today's post",
+        "description": "Posts today's island now.",
         "location": "subreddit",
         "forUserType": "moderator",
-        "endpoint": "/internal/menu/post-create"
-      },
-      {
-        "label": "Example form",
-        "description": "Show a simple form",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/example-form"
+        "endpoint": "/internal/menu/create-post"
       }
     ]
   },
-  "forms": {
-    "exampleForm": "/internal/form/example-submit"
-  },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
+  },
+  "scheduler": {
+    "tasks": {
+      "daily": {
+        "endpoint": "/internal/cron/daily",
+        "cron": "1 0 * * *"
+      }
+    }
   },
   "scripts": {
     "dev": "vite build --watch",
