@@ -95,6 +95,14 @@ export interface GameStore {
   /** Records the newest post made for an island, replacing any earlier one. */
   setIslandPost(islandId: string, postId: string): Promise<void>;
   getIslandPost(islandId: string): Promise<string | null>;
+  /** Claims the one result comment a player may post on an island. True the first time only. */
+  claimComment(islandId: string, userId: string): Promise<boolean>;
+  /** Gives up a claim whose comment could not be posted, so it can be tried again. */
+  releaseComment(islandId: string, userId: string): Promise<void>;
+  hasCommented(islandId: string, userId: string): Promise<boolean>;
+  /** Records the stickied results comment of a post. */
+  setPostThread(postId: string, commentId: string): Promise<void>;
+  getPostThread(postId: string): Promise<string | null>;
   /** Claims the scheduled post for an island. True the first time only, so the daily job posts once. */
   claimDailyPost(islandId: string): Promise<boolean>;
   /** Gives up a claim whose post could not be created, so it can be tried again. */

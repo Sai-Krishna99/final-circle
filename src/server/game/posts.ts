@@ -1,5 +1,6 @@
 import type { TwistId } from '../../shared/engine/config';
 import { TWIST_INFO } from '../../shared/twists';
+import { THREAD_TEXT } from './comment';
 import { dailyIsland, dailyRules, islandIdAt, previousIslandId, type Keyed } from './daily';
 import type { GameService } from './service';
 import type { GameStore } from './store';
@@ -18,6 +19,8 @@ export function postUrl(subredditName: string, postId: string): string {
 export interface RedditCalls {
   /** Creates the post on Reddit and returns its id. */
   submit(title: string): Promise<string>;
+  /** Posts the stickied results comment on a post and returns the comment's id. */
+  startThread(postId: string, text: string): Promise<string>;
 }
 
 export interface PostDeps extends RedditCalls {
@@ -54,6 +57,12 @@ export async function createDailyPost(deps: PostDeps, now: number, force = false
   // `islandForPost` gives the post its island the first time it is opened.
   await deps.store.setPostIsland(postId, islandId);
   await deps.store.setIslandPost(islandId, postId);
+  // Results are replies to one stickied comment. Without it they go on the post itself, so a failure here costs nothing else.
+  try {
+    await deps.store.setPostThread(postId, await deps.startThread(postId, THREAD_TEXT));
+  } catch (error) {
+    console.error('The results thread could not be started:', error);
+  }
   return { postId, islandId, created: true };
 }
 

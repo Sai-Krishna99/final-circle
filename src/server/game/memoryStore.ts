@@ -16,6 +16,8 @@ export class MemoryStore implements GameStore {
   private readonly winners = new Map<string, RouteRecord>();
   private readonly postIslands = new Map<string, string>();
   private readonly islandPosts = new Map<string, string>();
+  private readonly comments = new Set<string>();
+  private readonly threads = new Map<string, string>();
   private readonly rules = new Map<string, IslandRules>();
   private readonly dailyClaims = new Set<string>();
   private firstIsland: string | null = null;
@@ -125,6 +127,29 @@ export class MemoryStore implements GameStore {
 
   async getIslandPost(islandId: string): Promise<string | null> {
     return this.islandPosts.get(islandId) ?? null;
+  }
+
+  async claimComment(islandId: string, userId: string): Promise<boolean> {
+    const key = `${islandId}:${userId}`;
+    if (this.comments.has(key)) return false;
+    this.comments.add(key);
+    return true;
+  }
+
+  async releaseComment(islandId: string, userId: string): Promise<void> {
+    this.comments.delete(`${islandId}:${userId}`);
+  }
+
+  async hasCommented(islandId: string, userId: string): Promise<boolean> {
+    return this.comments.has(`${islandId}:${userId}`);
+  }
+
+  async setPostThread(postId: string, commentId: string): Promise<void> {
+    this.threads.set(postId, commentId);
+  }
+
+  async getPostThread(postId: string): Promise<string | null> {
+    return this.threads.get(postId) ?? null;
   }
 
   async claimDailyPost(islandId: string): Promise<boolean> {

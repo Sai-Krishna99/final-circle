@@ -17,14 +17,27 @@ let who: Session | null;
 let island: string | null;
 let app: ReturnType<typeof createGameApi>;
 let bodies: string[];
+let comments: string[];
+let commentFails: boolean;
 
 beforeEach(() => {
   store = new MemoryStore();
   who = ann;
   island = DAY1;
   bodies = [];
+  comments = [];
+  commentFails = false;
   const service = new GameService(store, SECRET);
-  app = createGameApi({ service: async () => service, session: async () => who, islandId: async () => island, now: () => during(DAY1) });
+  app = createGameApi({
+    service: async () => service,
+    session: async () => who,
+    islandId: async () => island,
+    now: () => during(DAY1),
+    postComment: async text => {
+      if (commentFails) throw new Error('reddit refused t1_secret');
+      comments.push(text);
+    },
+  });
 });
 
 async function call<T>(path: string, body?: unknown): Promise<{ status: number; data: T }> {
@@ -135,6 +148,48 @@ describe('playing', () => {
   });
 });
 
+describe('POST /comment', () => {
+  const finish = async (): Promise<void> => {
+    let snapshot = (await call<RunSnapshot>('/run')).data;
+    while (!snapshot.outcome) snapshot = (await move({ round: snapshot.board.round, cell: snapshot.board.legal[0] })).data;
+  };
+  const comment = () => call<{ posted: true } & ApiError>('/comment', {});
+
+  it('posts the finished result once', async () => {
+    await finish();
+    const first = await comment();
+    expect(first.status).toBe(200);
+    expect(first.data).toEqual({ posted: true });
+    expect(comments).toHaveLength(1);
+    expect(comments[0]).toContain('**ann** ');
+    const second = await comment();
+    expect(second.status).toBe(409);
+    expect(second.data.error.code).toBe('state');
+    expect(comments).toHaveLength(1);
+    expect((await call<ResultsView>('/results')).data.commented).toBe(true);
+  });
+
+  it('refuses a visitor who is logged out or has not finished', async () => {
+    expect((await comment()).status).toBe(409);
+    who = null;
+    const anonymous = await comment();
+    expect(anonymous.status).toBe(401);
+    expect(anonymous.data.error.code).toBe('login');
+    expect(comments).toEqual([]);
+  });
+
+  it('answers with a plain failure when Reddit refuses, and can be tried again', async () => {
+    await finish();
+    commentFails = true;
+    const failed = await comment();
+    expect(failed.status).toBe(500);
+    expect(failed.data.error.code).toBe('server');
+    expect(JSON.stringify(failed.data)).not.toContain('t1_secret');
+    commentFails = false;
+    expect((await comment()).status).toBe(200);
+  });
+});
+
 describe('what is sent', () => {
   it('never sends a seed, a persona or a user id', async () => {
     await call('/card');
@@ -152,6 +207,7 @@ describe('what is sent', () => {
       session: async () => ann,
       islandId: async () => DAY1,
       now: () => during(DAY1),
+      postComment: async () => undefined,
     });
     const response = await broken.request('/run');
     const text = await response.text();

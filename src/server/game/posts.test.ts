@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { configFor } from '../../shared/engine/config';
+import { THREAD_TEXT } from './comment';
 import { closesAt, dailyIsland, keyedWith } from './daily';
 import { MemoryStore } from './memoryStore';
 import { createDailyPost, islandForPost, postTitle, postUrl, runDailyJob, type PostDeps } from './posts';
@@ -11,16 +12,22 @@ const keyed = keyedWith(SECRET);
 
 let store: MemoryStore;
 let titles: string[];
+let threads: { postId: string; text: string }[];
 let deps: PostDeps;
 beforeEach(() => {
   store = new MemoryStore();
   titles = [];
+  threads = [];
   deps = {
     store,
     keyed,
     submit: async title => {
       titles.push(title);
       return `t3_post${titles.length}`;
+    },
+    startThread: async (postId, text) => {
+      threads.push({ postId, text });
+      return `t1_thread${threads.length}`;
     },
   };
 });
@@ -74,6 +81,20 @@ describe('createDailyPost', () => {
     await createDailyPost(deps, during(DAY1));
     expect((await createDailyPost(deps, during(DAY2))).created).toBe(true);
     expect(await store.getPostIsland('t3_post2')).toBe(DAY2);
+  });
+
+  it('starts a results thread on the new post and remembers it', async () => {
+    await createDailyPost(deps, during(DAY1));
+    expect(threads).toEqual([{ postId: 't3_post1', text: THREAD_TEXT }]);
+    expect(await store.getPostThread('t3_post1')).toBe('t1_thread1');
+  });
+
+  it('still creates the post when the results thread cannot be started', async () => {
+    const noThread: PostDeps = { ...deps, startThread: async () => { throw new Error('comments are locked'); } };
+    expect(await createDailyPost(noThread, during(DAY1))).toEqual({ postId: 't3_post1', islandId: DAY1, created: true });
+    expect(await store.getPostIsland('t3_post1')).toBe(DAY1);
+    expect(await store.getIslandPost(DAY1)).toBe('t3_post1');
+    expect(await store.getPostThread('t3_post1')).toBeNull();
   });
 
   it('lets the post be tried again after a failed submission', async () => {

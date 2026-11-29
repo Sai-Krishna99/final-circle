@@ -675,7 +675,7 @@ body {
 
 /* Result screen. Shares the game column; its map is a smaller sheet beside the route. */
 .fc-result {
-  --side: clamp(150px, min(58vw, 100dvh - 470px), 252px);
+  --side: clamp(150px, min(58vw, 100dvh - 490px), 252px);
   overflow-y: auto;
 }
 .fc-tag {
@@ -859,8 +859,17 @@ body {
 .fc-foot {
   margin-top: auto;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 6px;
+}
+.fc-foot-actions {
+  display: flex;
+  gap: 8px;
+}
+.fc-foot-actions .fc-btn2 {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
 }
 
 /* Start card: what the post shows in the feed. One column on a phone, two when there is room. */

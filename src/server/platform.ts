@@ -18,6 +18,18 @@ export async function submitPost(title: string): Promise<string> {
   return post.id;
 }
 
+/** Comments for the visitor. Until Reddit approves the app, Reddit posts it from the app account unless the visitor owns the app. */
+export async function submitUserComment(parentId: string, text: string): Promise<void> {
+  await reddit.submitComment({ id: parentId as `t1_${string}` | `t3_${string}`, text, runAs: 'USER' });
+}
+
+/** Posts the app's stickied results comment on a post and returns its id. */
+export async function startThread(postId: string, text: string): Promise<string> {
+  const comment = await reddit.submitComment({ id: postId as `t3_${string}`, text });
+  await comment.distinguish(true);
+  return comment.id;
+}
+
 export function currentPostId(): string | null {
   return context.postId ?? null;
 }

@@ -4,6 +4,7 @@ import type { MatchState } from '../../shared/engine/match';
 import { standings } from '../../shared/engine/standings';
 import type { BoardRow, IslandSummary, ResultsView, RunOutcome, RunSnapshot, SeatName, StartCard, TodayLink, WinnerRoute } from '../../shared/protocol';
 import { boardView, roundView } from '../../shared/view';
+import { resultComment } from './comment';
 import { closesAt, dailyIsland, dailyRules, islandIdAt, keyedWith, opensAt, previousIslandId, type DailyIsland, type Keyed } from './daily';
 import { buildSeats } from './lobby';
 import { replay, runKey, type Replay } from './replay';
@@ -40,6 +41,8 @@ export interface IslandResults {
   /** The recorded winner, once the day is closed. */
   winner: { username: string; gear: number } | null;
   stats: PlayerStats;
+  /** The player has posted this result as a comment. */
+  commented: boolean;
 }
 
 /** How many recent routes a new lobby is drawn from. */
@@ -185,7 +188,38 @@ export class GameService {
       landings: yours ? await this.store.landings(islandId) : null,
       winner: winner ? { username: winner.username, gear: winner.gear } : null,
       stats: await this.store.getStats(session.userId),
+      commented: yours !== null && (await this.store.hasCommented(islandId, session.userId)),
     };
+  }
+
+  /**
+   * Posts the player's finished official result through `post`, once. The text is built here from
+   * the stored result, so nothing the browser sends can end up in a comment.
+   */
+  async postResult(session: Session, islandId: string, post: (text: string) => Promise<void>): Promise<void> {
+    const daily = await this.islandFor(session, islandId);
+    const [route, run] = await Promise.all([this.store.getRoute(islandId, session.userId), this.store.getRun(islandId, session.userId, false)]);
+    if (!route || !run?.outcome) throw new RunStateError('Finish your official run before posting your result.');
+    if (!(await this.store.claimComment(islandId, session.userId))) throw new RunStateError('You have already posted this result.');
+    try {
+      const stats = await this.store.getStats(session.userId);
+      await post(
+        resultComment({
+          username: route.username,
+          island: summaryOf(daily),
+          place: route.place,
+          shared: route.shared,
+          players: run.outcome.players,
+          gear: route.gear,
+          hearts: route.hearts,
+          streak: liveStreak(stats, session.now),
+        }),
+      );
+    } catch (error) {
+      // Nothing was posted, so let the player try again.
+      await this.store.releaseComment(islandId, session.userId);
+      throw error;
+    }
   }
 
   /**
@@ -237,6 +271,7 @@ export class GameService {
       yours: results.yours ? { ...rowOf(results.yours), route: results.yours.route, rank: position === -1 ? null : position + 1 } : null,
       landings: results.landings,
       winner: results.winner,
+      commented: results.commented,
       stats: { streak: liveStreak(results.stats, session.now), runs: results.stats.runs, wins: results.stats.wins },
       today: await this.today(islandId, session.now),
     };

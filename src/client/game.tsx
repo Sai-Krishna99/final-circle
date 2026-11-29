@@ -5,7 +5,7 @@ import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Cell } from '../shared/engine/grid';
 import type { ResultsView, RunSnapshot } from '../shared/protocol';
-import { getResults, getRun, postMove } from './api';
+import { getResults, getRun, postMove, postResult } from './api';
 import { GameScreen } from './components/GameScreen';
 import { ResultScreen } from './components/ResultScreen';
 import { resultsFor, withRecovery } from './flow';
@@ -32,6 +32,19 @@ export const App = () => {
       setSeenAt(Date.now());
       setSelected(null);
       if (next.outcome) setResults(await resultsFor(next, getResults));
+    } catch (failure) {
+      setError(messageOf(failure));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const comment = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await postResult();
+      setResults((shown) => (shown ? { ...shown, commented: true } : shown));
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
@@ -75,7 +88,7 @@ export const App = () => {
   }
 
   if (snapshot.board.finished) {
-    return <ResultScreen snapshot={snapshot} results={results} busy={busy} error={error} now={seenAt} onPractice={() => void show(() => getRun(true), true)} onToday={navigateTo} />;
+    return <ResultScreen snapshot={snapshot} results={results} busy={busy} error={error} now={seenAt} onPractice={() => void show(() => getRun(true), true)} onToday={navigateTo} onComment={() => void comment()} />;
   }
 
   return (

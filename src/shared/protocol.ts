@@ -87,6 +87,8 @@ export interface ResultsView {
   stats: { streak: number; runs: number; wins: number };
   /** Null on today's own island, and until today's post exists. */
   today: TodayLink | null;
+  /** The player has posted this result as a comment. */
+  commented: boolean;
 }
 
 /** What the post shows in the feed, before the game is opened. */

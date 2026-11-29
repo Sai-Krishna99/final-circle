@@ -8,6 +8,7 @@ type Config = {
   triggers: Record<string, string>;
   scheduler: { tasks: Record<string, { endpoint: string; cron: string }> };
   scripts: Record<string, string>;
+  permissions: { redis: boolean; reddit: { enable: boolean; asUser: string[] } };
 };
 
 const config = JSON.parse(readFileSync(new URL('../../devvit.json', import.meta.url), 'utf8')) as Config;
@@ -32,6 +33,10 @@ describe('devvit.json', () => {
     ];
     expect(endpoints.length).toBeGreaterThanOrEqual(3);
     for (const endpoint of endpoints) expect(await served(endpoint), endpoint).toBe(true);
+  });
+
+  it('asks for storage, Reddit, and commenting for the user, and nothing else on their behalf', () => {
+    expect(config.permissions).toEqual({ redis: true, reddit: { enable: true, asUser: ['SUBMIT_COMMENT'] } });
   });
 
   it('offers the post-creating menu action to moderators only', () => {

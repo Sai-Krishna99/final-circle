@@ -164,6 +164,25 @@ export function describeStore(name: string, make: () => GameStore): void {
       expect(await store.getIslandPost('2026-12-02')).toBeNull();
     });
 
+    it('lets a result comment be claimed once per island and player, and again after a release', async () => {
+      expect(await store.hasCommented(ISLAND, 't2_ann')).toBe(false);
+      expect(await store.claimComment(ISLAND, 't2_ann')).toBe(true);
+      expect(await store.hasCommented(ISLAND, 't2_ann')).toBe(true);
+      expect(await store.claimComment(ISLAND, 't2_ann')).toBe(false);
+      expect(await store.claimComment(ISLAND, 't2_bob')).toBe(true);
+      expect(await store.claimComment('2026-12-02', 't2_ann')).toBe(true);
+      await store.releaseComment(ISLAND, 't2_ann');
+      expect(await store.hasCommented(ISLAND, 't2_ann')).toBe(false);
+      expect(await store.claimComment(ISLAND, 't2_ann')).toBe(true);
+    });
+
+    it('remembers a post\'s results thread', async () => {
+      expect(await store.getPostThread('t3_abc')).toBeNull();
+      await store.setPostThread('t3_abc', 't1_thread');
+      expect(await store.getPostThread('t3_abc')).toBe('t1_thread');
+      expect(await store.getPostThread('t3_other')).toBeNull();
+    });
+
     it('lets the daily post be claimed once per island, and again after a release', async () => {
       expect(await store.claimDailyPost(ISLAND)).toBe(true);
       expect(await store.claimDailyPost(ISLAND)).toBe(false);

@@ -106,3 +106,60 @@ describe('closeIsland', () => {
     expect((await service.results(session('p0', closesAt(DAY1) + 1), DAY1)).winner).toEqual({ username: winner.username, gear: winner.gear });
   });
 });
+
+describe('posting a result as a comment', () => {
+  let posted: string[];
+  const post = async (text: string): Promise<void> => {
+    posted.push(text);
+  };
+  beforeEach(() => {
+    posted = [];
+  });
+
+  it('is refused until the official run is finished', async () => {
+    await expect(service.postResult(session('ann'), DAY1, post)).rejects.toThrow(RunStateError);
+    await service.open(session('ann'), DAY1);
+    await expect(service.postResult(session('ann'), DAY1, post)).rejects.toThrow('Finish your official run before posting your result.');
+    expect(posted).toEqual([]);
+    expect(await store.hasCommented(DAY1, 't2_ann')).toBe(false);
+  });
+
+  it('posts the sentence built from the stored result', async () => {
+    const finished = await playOut(service, session('ann'), DAY1, greedy);
+    const outcome = finished.outcome!;
+    await service.postResult(session('ann'), DAY1, post);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toContain('**ann** ');
+    expect(posted[0]).toContain(`Island 1, ${finished.island.name}`);
+    expect(posted[0]).toContain(`${outcome.gear} gear`);
+    expect(posted[0]).toContain(outcome.place === 1 ? 'won' : ' of 24 ');
+    expect(posted[0]).not.toContain('Streak');
+  });
+
+  it('posts once, however often it is asked', async () => {
+    await playOut(service, session('ann'), DAY1, greedy);
+    expect((await service.resultsView(session('ann'), DAY1)).commented).toBe(false);
+    const attempts = await Promise.allSettled([service.postResult(session('ann'), DAY1, post), service.postResult(session('ann'), DAY1, post)]);
+    expect(attempts.filter(attempt => attempt.status === 'fulfilled')).toHaveLength(1);
+    await expect(service.postResult(session('ann'), DAY1, post)).rejects.toThrow('You have already posted this result.');
+    expect(posted).toHaveLength(1);
+    expect((await service.resultsView(session('ann'), DAY1)).commented).toBe(true);
+  });
+
+  it('lets the player try again when Reddit refuses the comment', async () => {
+    await playOut(service, session('ann'), DAY1, greedy);
+    await expect(service.postResult(session('ann'), DAY1, async () => { throw new Error('reddit is down'); })).rejects.toThrow('reddit is down');
+    expect((await service.resultsView(session('ann'), DAY1)).commented).toBe(false);
+    await service.postResult(session('ann'), DAY1, post);
+    expect(posted).toHaveLength(1);
+  });
+
+  it('never posts a practice run, and says nothing to someone who has not played', async () => {
+    await playOut(service, session('ann'), DAY1, greedy);
+    await playOut(service, session('ann', during(DAY1, 2)), DAY1, greedy, true);
+    await service.postResult(session('ann'), DAY1, post);
+    const official = (await store.getRoute(DAY1, 't2_ann'))!;
+    expect(posted[0]).toContain(`${official.gear} gear`);
+    expect((await service.resultsView(session('newcomer'), DAY1)).commented).toBe(false);
+  });
+});

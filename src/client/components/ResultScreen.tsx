@@ -16,12 +16,14 @@ type ResultScreenProps = {
   onPractice: () => void;
   /** Opens today's post, from an older island's result. */
   onToday: (url: string) => void;
+  /** Posts the result as a comment. Only offered for an official run. */
+  onComment: () => void;
 };
 
 const TOP = 5;
 
 /** The end of a run: where the player finished, why, the route they took, and how the day stands. */
-export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, onToday }: ResultScreenProps) => {
+export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, onToday, onComment }: ResultScreenProps) => {
   const [view, setView] = useState<ReviewView>('route');
   const { outcome, island, seats } = snapshot;
   if (!outcome) return null;
@@ -29,6 +31,7 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, 
   const fullHearts = Math.max(configFor(island.twist).hearts, outcome.hearts);
   const me = seats[0]?.name;
   const today = results?.today ?? null;
+  const canComment = !snapshot.practice && results !== null && results.yours !== null;
   const streak = results && results.stats.streak > 1 ? `Streak: ${results.stats.streak} days. ` : '';
   const rank = results?.yours?.rank ?? null;
   // Five rows at most: the player's own row takes the last place when they are further down.
@@ -110,9 +113,16 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, 
 
       {error ? <p className="fc-error">{error}</p> : null}
       <footer className="fc-foot">
-        <button type="button" className="fc-btn2" disabled={busy} onClick={onPractice}>
-          {busy ? 'Working…' : snapshot.practice ? 'Practise again' : 'Practise this island'}
-        </button>
+        <div className="fc-foot-actions">
+          <button type="button" className="fc-btn2" disabled={busy} onClick={onPractice}>
+            {busy ? 'Working…' : snapshot.practice ? 'Practise again' : 'Practise this island'}
+          </button>
+          {canComment ? (
+            <button type="button" className="fc-btn2" disabled={busy || results.commented} onClick={onComment}>
+              {results.commented ? 'Posted to the comments' : 'Post result as comment'}
+            </button>
+          ) : null}
+        </div>
         <span className="fc-small">
           {streak}
           {today ? (

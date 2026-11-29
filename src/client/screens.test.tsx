@@ -97,10 +97,11 @@ describe('result screen', () => {
     winner: null,
     stats: { streak: 3, runs: 3, wins: 0 },
     today: null,
+    commented: false,
   };
   const now = Date.parse('2026-12-04T17:48:00Z');
   const screen = (snapshot: RunSnapshot, loaded: ResultsView | null, error: string | null = null): string =>
-    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} onPractice={noop} onToday={noop} />);
+    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} onPractice={noop} onToday={noop} onComment={noop} />);
 
   it('gives the place, the reason and something to try', () => {
     const markup = screen(finished, results);
@@ -190,6 +191,22 @@ describe('result screen', () => {
     expect(markup).not.toContain('Next island in');
     expect(markup).toContain('Streak: 3 days.');
     expect(screen(finished, results)).not.toContain('Today&#x27;s island');
+  });
+
+  it('offers to post an official result as a comment, once', () => {
+    const fresh = screen(finished, results);
+    expect(fresh).toContain('Post result as comment');
+    expect(fresh).not.toContain('Posted to the comments');
+    const posted = screen(finished, { ...results, commented: true });
+    expect(posted).toContain('Posted to the comments');
+    expect(posted).not.toContain('Post result as comment');
+    expect(posted).toMatch(/<button[^>]*disabled=""[^>]*>Posted to the comments/);
+  });
+
+  it('does not offer a comment for a practice run or without the leaderboard', () => {
+    expect(screen({ ...finished, practice: true }, results)).not.toContain('Post result as comment');
+    expect(screen(finished, null)).not.toContain('Post result as comment');
+    expect(screen(finished, { ...results, yours: null })).not.toContain('Post result as comment');
   });
 
   it('says so when a practice run could not be started', () => {

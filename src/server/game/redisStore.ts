@@ -41,6 +41,8 @@ const keys = {
   rules: (islandId: string) => `fc:rules:${islandId}`,
   post: (postId: string) => `fc:post:${postId}`,
   islandPost: (islandId: string) => `fc:island-post:${islandId}`,
+  commented: (islandId: string, userId: string) => `fc:commented:${islandId}:${userId}`,
+  thread: (postId: string) => `fc:thread:${postId}`,
   daily: (islandId: string) => `fc:daily:${islandId}`,
   first: 'fc:first-island',
 };
@@ -186,6 +188,26 @@ export class RedisStore implements GameStore {
 
   async getIslandPost(islandId: string): Promise<string | null> {
     return (await this.redis.get(keys.islandPost(islandId))) ?? null;
+  }
+
+  async claimComment(islandId: string, userId: string): Promise<boolean> {
+    return (await this.redis.set(keys.commented(islandId, userId), 'claimed', { nx: true })) === 'OK';
+  }
+
+  async releaseComment(islandId: string, userId: string): Promise<void> {
+    await this.redis.del(keys.commented(islandId, userId));
+  }
+
+  async hasCommented(islandId: string, userId: string): Promise<boolean> {
+    return (await this.redis.get(keys.commented(islandId, userId))) !== undefined;
+  }
+
+  async setPostThread(postId: string, commentId: string): Promise<void> {
+    await this.redis.set(keys.thread(postId), commentId);
+  }
+
+  async getPostThread(postId: string): Promise<string | null> {
+    return (await this.redis.get(keys.thread(postId))) ?? null;
   }
 
   async claimDailyPost(islandId: string): Promise<boolean> {

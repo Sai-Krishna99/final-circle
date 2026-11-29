@@ -3,12 +3,12 @@ import { serve } from '@hono/node-server';
 import { createServer, getServerPort, redis } from '@devvit/web/server';
 import { createGame } from './game/compose';
 import { createDailyPost, islandForPost, postUrl, runDailyJob } from './game/posts';
-import { currentPostId, currentSession, currentSubredditName, submitPost } from './platform';
+import { currentPostId, currentSession, currentSubredditName, startThread, submitPost, submitUserComment } from './platform';
 import { createGameApi } from './routes/game';
 import { createInternalApi } from './routes/internal';
 
 // `redis` reaches the installation of whichever request is running, so nothing is cached here.
-const game = createGame(redis, { submit: submitPost, postUrl: postId => postUrl(currentSubredditName(), postId) });
+const game = createGame(redis, { submit: submitPost, startThread, postUrl: postId => postUrl(currentSubredditName(), postId) });
 
 const app = new Hono();
 
@@ -22,6 +22,12 @@ app.route(
       return postId ? islandForPost(game.store, postId, Date.now()) : null;
     },
     now: () => Date.now(),
+    // A result is a reply to the post's results thread when it has one, else a comment on the post.
+    postComment: async text => {
+      const postId = currentPostId();
+      if (!postId) throw new Error('There is no post to comment on.');
+      await submitUserComment((await game.store.getPostThread(postId)) ?? postId, text);
+    },
   }),
 );
 

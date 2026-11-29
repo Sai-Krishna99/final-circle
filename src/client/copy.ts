@@ -2,6 +2,7 @@ import { LAST_ROUND } from '../shared/engine/config';
 import { cellLabel, distance, type Cell } from '../shared/engine/grid';
 import type { BoardRow, RunSnapshot, SeatName, StartCard, TodayLink } from '../shared/protocol';
 import type { BoardView, RoundView } from '../shared/view';
+import { ordinal } from '../shared/words';
 import { othersAt } from './boardModel';
 
 /** Every sentence the screen shows about a match. Pure, so it is tested without a browser. */
@@ -12,11 +13,7 @@ export function roundLabel(round: number): string {
   return ROUND_LABELS[round] ?? `Round ${round}`;
 }
 
-export function ordinal(n: number): string {
-  const tail = n % 100;
-  if (tail >= 11 && tail <= 13) return `${n}th`;
-  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-}
+export { ordinal };
 
 const others = (count: number): string => `${count} other${count === 1 ? '' : 's'}`;
 const nameOf = (seats: readonly SeatName[], seat: number): string => seats[seat]?.name ?? 'someone';
