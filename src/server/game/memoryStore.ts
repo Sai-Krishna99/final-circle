@@ -18,6 +18,7 @@ export class MemoryStore implements GameStore {
   private readonly islandPosts = new Map<string, string>();
   private readonly comments = new Set<string>();
   private readonly threads = new Map<string, string>();
+  private readonly flairClaims = new Set<string>();
   private readonly rules = new Map<string, IslandRules>();
   private readonly dailyClaims = new Set<string>();
   private firstIsland: string | null = null;
@@ -150,6 +151,16 @@ export class MemoryStore implements GameStore {
 
   async getPostThread(postId: string): Promise<string | null> {
     return this.threads.get(postId) ?? null;
+  }
+
+  async claimFlair(islandId: string): Promise<boolean> {
+    if (this.flairClaims.has(islandId)) return false;
+    this.flairClaims.add(islandId);
+    return true;
+  }
+
+  async releaseFlair(islandId: string): Promise<void> {
+    this.flairClaims.delete(islandId);
   }
 
   async claimDailyPost(islandId: string): Promise<boolean> {

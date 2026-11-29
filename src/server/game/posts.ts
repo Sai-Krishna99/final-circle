@@ -21,6 +21,8 @@ export interface RedditCalls {
   submit(title: string): Promise<string>;
   /** Posts the stickied results comment on a post and returns the comment's id. */
   startThread(postId: string, text: string): Promise<string>;
+  /** Sets a user's flair in the subreddit. */
+  setFlair(username: string, text: string): Promise<void>;
 }
 
 export interface PostDeps extends RedditCalls {
@@ -75,12 +77,34 @@ export async function islandForPost(store: GameStore, postId: string, now: numbe
   return today;
 }
 
+export function flairText(daily: { number: number }): string {
+  return `Island ${daily.number} winner`;
+}
+
 /**
- * The daily job: record yesterday's winner and create today's post. Each is attempted even if the
- * other fails, and the job is safe to run again, so it is scheduled hourly and a failure is retried.
+ * Records an island's winner and gives them their flair, once. A flair that cannot be set is logged
+ * and tried again on the next run; it never fails the job.
+ */
+async function closeAndAward(deps: PostDeps & { service: GameService }, islandId: string, now: number): Promise<void> {
+  const winner = await deps.service.closeIsland(islandId, now);
+  if (!winner || !(await deps.store.claimFlair(islandId))) return;
+  try {
+    const rules = await deps.store.pinIslandRules(islandId, dailyRules(islandId));
+    const first = await deps.store.pinFirstIsland(islandId);
+    await deps.setFlair(winner.username, flairText(dailyIsland(deps.keyed, islandId, rules, first)));
+  } catch (error) {
+    await deps.store.releaseFlair(islandId);
+    console.error('The winner\'s flair could not be set:', error);
+  }
+}
+
+/**
+ * The daily job: record yesterday's winner, give them their flair, and create today's post. The post
+ * is attempted even if the close fails, and the job is safe to run again, so it is scheduled hourly
+ * and a failure is retried.
  */
 export async function runDailyJob(deps: PostDeps & { service: GameService }, now: number): Promise<void> {
-  const attempts = await Promise.allSettled([deps.service.closeIsland(previousIslandId(islandIdAt(now)), now), createDailyPost(deps, now)]);
+  const attempts = await Promise.allSettled([closeAndAward(deps, previousIslandId(islandIdAt(now)), now), createDailyPost(deps, now)]);
   const failed = attempts.find((attempt): attempt is PromiseRejectedResult => attempt.status === 'rejected');
   if (failed) throw failed.reason;
 }

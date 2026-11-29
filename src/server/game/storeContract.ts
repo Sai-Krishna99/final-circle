@@ -183,6 +183,14 @@ export function describeStore(name: string, make: () => GameStore): void {
       expect(await store.getPostThread('t3_other')).toBeNull();
     });
 
+    it('lets the winner\'s flair be claimed once per island, and again after a release', async () => {
+      expect(await store.claimFlair(ISLAND)).toBe(true);
+      expect(await store.claimFlair(ISLAND)).toBe(false);
+      expect(await store.claimFlair('2026-12-02')).toBe(true);
+      await store.releaseFlair(ISLAND);
+      expect(await store.claimFlair(ISLAND)).toBe(true);
+    });
+
     it('lets the daily post be claimed once per island, and again after a release', async () => {
       expect(await store.claimDailyPost(ISLAND)).toBe(true);
       expect(await store.claimDailyPost(ISLAND)).toBe(false);

@@ -3,7 +3,7 @@ import { configFor } from '../../shared/engine/config';
 import { THREAD_TEXT } from './comment';
 import { closesAt, dailyIsland, keyedWith } from './daily';
 import { MemoryStore } from './memoryStore';
-import { createDailyPost, islandForPost, postTitle, postUrl, runDailyJob, type PostDeps } from './posts';
+import { createDailyPost, flairText, islandForPost, postTitle, postUrl, runDailyJob, type PostDeps } from './posts';
 import { GameService } from './service';
 import { DAY1, DAY2, during, greedy, playOut, session } from './serviceTesting';
 
@@ -13,11 +13,13 @@ const keyed = keyedWith(SECRET);
 let store: MemoryStore;
 let titles: string[];
 let threads: { postId: string; text: string }[];
+let flairs: { username: string; text: string }[];
 let deps: PostDeps;
 beforeEach(() => {
   store = new MemoryStore();
   titles = [];
   threads = [];
+  flairs = [];
   deps = {
     store,
     keyed,
@@ -28,6 +30,9 @@ beforeEach(() => {
     startThread: async (postId, text) => {
       threads.push({ postId, text });
       return `t1_thread${threads.length}`;
+    },
+    setFlair: async (username, text) => {
+      flairs.push({ username, text });
     },
   };
 });
@@ -185,5 +190,45 @@ describe('runDailyJob', () => {
     await playOut(job.service, session('ann', during(DAY1)), DAY1, greedy);
     await expect(runDailyJob(job, closesAt(DAY1) + 60_000)).rejects.toThrow('reddit is down');
     expect((await store.getWinner(DAY1))?.username).toBe('ann');
+  });
+});
+
+describe('the winner\'s flair', () => {
+  const jobDeps = (overrides: Partial<PostDeps> = {}) => ({ ...deps, ...overrides, service: new GameService(store, SECRET) });
+
+  it('reads as the island\'s number', () => {
+    expect(flairText({ number: 5 })).toBe('Island 5 winner');
+  });
+
+  it('is given once to the winner the close recorded', async () => {
+    const job = jobDeps();
+    await playOut(job.service, session('ann', during(DAY1)), DAY1, greedy);
+    await runDailyJob(job, closesAt(DAY1) + 60_000);
+    expect(flairs).toEqual([{ username: 'ann', text: 'Island 1 winner' }]);
+    await playOut(job.service, session('bob', closesAt(DAY1) + 90_000), DAY1, greedy);
+    await runDailyJob(job, closesAt(DAY1) + 3_600_000);
+    expect(flairs).toHaveLength(1);
+  });
+
+  it('is not given when nobody finished in time', async () => {
+    await runDailyJob(jobDeps(), closesAt(DAY1) + 60_000);
+    expect(flairs).toEqual([]);
+  });
+
+  it('never stops the daily post, and is tried again on the next run', async () => {
+    let refusals = 1;
+    const job = jobDeps({
+      setFlair: async (username, text) => {
+        if (refusals-- > 0) throw new Error('flair is switched off');
+        flairs.push({ username, text });
+      },
+    });
+    await playOut(job.service, session('ann', during(DAY1)), DAY1, greedy);
+    await runDailyJob(job, closesAt(DAY1) + 60_000);
+    expect(titles).toHaveLength(1);
+    expect(flairs).toEqual([]);
+    await runDailyJob(job, closesAt(DAY1) + 3_600_000);
+    expect(flairs).toEqual([{ username: 'ann', text: 'Island 1 winner' }]);
+    expect(titles).toHaveLength(1);
   });
 });

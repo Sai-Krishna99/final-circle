@@ -3,12 +3,12 @@ import { serve } from '@hono/node-server';
 import { createServer, getServerPort, redis } from '@devvit/web/server';
 import { createGame } from './game/compose';
 import { createDailyPost, islandForPost, postUrl, runDailyJob } from './game/posts';
-import { currentPostId, currentSession, currentSubredditName, startThread, submitPost, submitUserComment } from './platform';
+import { currentPostId, currentSession, currentSubredditName, setUserFlair, startThread, submitPost, submitUserComment } from './platform';
 import { createGameApi } from './routes/game';
 import { createInternalApi } from './routes/internal';
 
 // `redis` reaches the installation of whichever request is running, so nothing is cached here.
-const game = createGame(redis, { submit: submitPost, startThread, postUrl: postId => postUrl(currentSubredditName(), postId) });
+const game = createGame(redis, { submit: submitPost, startThread, setFlair: setUserFlair, postUrl: postId => postUrl(currentSubredditName(), postId) });
 
 const app = new Hono();
 

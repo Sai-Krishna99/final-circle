@@ -103,6 +103,10 @@ export interface GameStore {
   /** Records the stickied results comment of a post. */
   setPostThread(postId: string, commentId: string): Promise<void>;
   getPostThread(postId: string): Promise<string | null>;
+  /** Claims the flair for an island's winner. True the first time only, so it is given once. */
+  claimFlair(islandId: string): Promise<boolean>;
+  /** Gives up a claim whose flair could not be set, so it can be tried again. */
+  releaseFlair(islandId: string): Promise<void>;
   /** Claims the scheduled post for an island. True the first time only, so the daily job posts once. */
   claimDailyPost(islandId: string): Promise<boolean>;
   /** Gives up a claim whose post could not be created, so it can be tried again. */

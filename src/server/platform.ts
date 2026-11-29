@@ -30,6 +30,11 @@ export async function startThread(postId: string, text: string): Promise<string>
   return comment.id;
 }
 
+/** Sets a user's flair in the current subreddit. */
+export async function setUserFlair(username: string, text: string): Promise<void> {
+  await reddit.setUserFlair({ subredditName: context.subredditName, username, text });
+}
+
 export function currentPostId(): string | null {
   return context.postId ?? null;
 }

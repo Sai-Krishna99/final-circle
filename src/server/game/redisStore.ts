@@ -43,6 +43,7 @@ const keys = {
   islandPost: (islandId: string) => `fc:island-post:${islandId}`,
   commented: (islandId: string, userId: string) => `fc:commented:${islandId}:${userId}`,
   thread: (postId: string) => `fc:thread:${postId}`,
+  flair: (islandId: string) => `fc:flair:${islandId}`,
   daily: (islandId: string) => `fc:daily:${islandId}`,
   first: 'fc:first-island',
 };
@@ -208,6 +209,14 @@ export class RedisStore implements GameStore {
 
   async getPostThread(postId: string): Promise<string | null> {
     return (await this.redis.get(keys.thread(postId))) ?? null;
+  }
+
+  async claimFlair(islandId: string): Promise<boolean> {
+    return (await this.redis.set(keys.flair(islandId), 'claimed', { nx: true })) === 'OK';
+  }
+
+  async releaseFlair(islandId: string): Promise<void> {
+    await this.redis.del(keys.flair(islandId));
   }
 
   async claimDailyPost(islandId: string): Promise<boolean> {
