@@ -1,14 +1,17 @@
 import './index.css';
 
 import { navigateTo } from '@devvit/web/client';
-import { StrictMode, useCallback, useEffect, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Cell } from '../shared/engine/grid';
 import type { ResultsView, RunSnapshot } from '../shared/protocol';
 import { getResults, getRun, postMove, postResult } from './api';
+import { play, unlock } from './audio';
 import { GameScreen } from './components/GameScreen';
 import { ResultScreen } from './components/ResultScreen';
+import { cueFor } from './cues';
 import { postOnce, resultsFor, withRecovery } from './flow';
+import { deviceStorage, readSound, writeSound } from './soundPref';
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
 
@@ -21,7 +24,27 @@ export const App = () => {
   // When the run on screen arrived, for the countdown to the next island.
   const [seenAt, setSeenAt] = useState(0);
   const [help, setHelp] = useState(false);
-  const [sound, setSound] = useState(false);
+  // Off until the player turns it on. The refs let the callbacks below see the latest values.
+  const [sound, setSound] = useState(() => readSound(deviceStorage()));
+  const soundOn = useRef(sound);
+  const heard = useRef<RunSnapshot | null>(null);
+
+  // Plays the sound for a run that has just arrived, if there is one to play.
+  const hear = useCallback((next: RunSnapshot) => {
+    const cue = soundOn.current ? cueFor(heard.current, next) : null;
+    heard.current = next;
+    if (cue) play(cue);
+  }, []);
+
+  const toggleSound = useCallback((on: boolean) => {
+    soundOn.current = on;
+    setSound(on);
+    writeSound(deviceStorage(), on);
+    if (on) {
+      unlock();
+      play('tap');
+    }
+  }, []);
 
   // Runs an action and shows the run it returns. If the screen had fallen out of step with the
   // server (a lost response, a double tap), the run is reloaded so the player can always go on.
@@ -30,6 +53,7 @@ export const App = () => {
     setError(null);
     try {
       const { snapshot: next } = await withRecovery(work, () => getRun(practice));
+      hear(next);
       setSnapshot(next);
       setSeenAt(Date.now());
       setSelected(null);
@@ -39,7 +63,7 @@ export const App = () => {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [hear]);
 
   const comment = useCallback(async () => {
     setBusy(true);
@@ -61,6 +85,7 @@ export const App = () => {
       .then(async (next) => {
         const finished = await resultsFor(next, getResults);
         if (!current) return;
+        hear(next);
         setSnapshot(next);
         setSeenAt(Date.now());
         setResults(finished);
@@ -74,7 +99,7 @@ export const App = () => {
     return () => {
       current = false;
     };
-  }, []);
+  }, [hear]);
 
   if (!snapshot) {
     return (
@@ -102,8 +127,11 @@ export const App = () => {
       help={help}
       sound={sound}
       onHelp={setHelp}
-      onSound={setSound}
-      onSelect={setSelected}
+      onSound={toggleSound}
+      onSelect={(cell) => {
+        setSelected(cell);
+        if (soundOn.current) play('tap');
+      }}
       onConfirm={(cell) => void show(() => postMove({ round: snapshot.board.round, cell, practice: snapshot.practice }), snapshot.practice)}
     />
   );

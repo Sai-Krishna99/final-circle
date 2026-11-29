@@ -135,6 +135,16 @@ describe('how it works', () => {
   });
 });
 
+describe('the sound button', () => {
+  it('says what a tap will do, and is off unless turned on', () => {
+    const off = game(runAfter(1));
+    expect(off).toContain('aria-label="Turn sound on"');
+    expect(off).toMatch(/aria-label="Turn sound on" aria-pressed="false"/);
+    const on = game(runAfter(1), null, { sound: true });
+    expect(on).toMatch(/aria-label="Turn sound off" aria-pressed="true"/);
+  });
+});
+
 describe('result screen', () => {
   const finished = runAfter(5, { outcome: { place: 2, shared: false, players: 6, gear: 4, hearts: 1, winners: [1] } });
   const row = (username: string, place: number, gear: number) => ({ username, place, shared: false, gear, hearts: 2, late: false });
