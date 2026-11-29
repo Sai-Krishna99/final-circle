@@ -5,21 +5,28 @@ import { TWIST_INFO } from '../../shared/twists';
 import { actionLabel } from '../copy';
 import { useBoardMotion } from '../motion';
 import { Board } from './Board';
+import { HelpSheet } from './HelpSheet';
 import { MoveCard } from './MoveCard';
 import { Tracker } from './Tracker';
-import { Heart } from './icons';
+import { Heart, Speaker } from './icons';
 
 type GameScreenProps = {
   snapshot: RunSnapshot;
   selected: Cell | null;
   busy: boolean;
   error: string | null;
+  /** The "How it works" sheet is open. */
+  help: boolean;
+  /** Sound is on. It is off until the player turns it on. */
+  sound: boolean;
   onSelect: (cell: Cell) => void;
   onConfirm: (cell: Cell) => void;
+  onHelp: (open: boolean) => void;
+  onSound: (on: boolean) => void;
 };
 
 /** One move of a run: the map, what is known, and the single action that plays the round. */
-export const GameScreen = ({ snapshot, selected, busy, error, onSelect, onConfirm }: GameScreenProps) => {
+export const GameScreen = ({ snapshot, selected, busy, error, help, sound, onSelect, onConfirm, onHelp, onSound }: GameScreenProps) => {
   const { board, island, rounds } = snapshot;
   const motion = useBoardMotion(board);
   const target = board.round === LAST_ROUND ? board.lastSquare : selected;
@@ -89,16 +96,25 @@ export const GameScreen = ({ snapshot, selected, busy, error, onSelect, onConfir
       </div>
       {error ? <p className="fc-error">{error}</p> : null}
       <MoveCard snapshot={snapshot} selected={board.round === LAST_ROUND ? null : selected} />
-      <button
-        type="button"
-        className="fc-btn"
-        disabled={busy || target === null}
-        onClick={() => {
-          if (target !== null) onConfirm(target);
-        }}
-      >
-        {busy ? 'Working…' : actionLabel(board, target)}
-      </button>
+      <div className="fc-actions">
+        <button type="button" className="fc-tool" aria-label="How it works" aria-expanded={help} onClick={() => onHelp(true)}>
+          ?
+        </button>
+        <button
+          type="button"
+          className="fc-btn"
+          disabled={busy || target === null}
+          onClick={() => {
+            if (target !== null) onConfirm(target);
+          }}
+        >
+          {busy ? 'Working…' : actionLabel(board, target)}
+        </button>
+        <button type="button" className="fc-tool" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => onSound(!sound)}>
+          <Speaker on={sound} />
+        </button>
+      </div>
+      {help ? <HelpSheet island={island} onClose={() => onHelp(false)} /> : null}
     </main>
   );
 };

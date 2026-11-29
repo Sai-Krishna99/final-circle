@@ -1,6 +1,7 @@
 import { LAST_ROUND } from '../shared/engine/config';
 import { cellLabel, distance, type Cell } from '../shared/engine/grid';
-import type { BoardRow, RunSnapshot, SeatName, StartCard, TodayLink } from '../shared/protocol';
+import type { BoardRow, IslandSummary, RunSnapshot, SeatName, StartCard, TodayLink } from '../shared/protocol';
+import { TWIST_INFO } from '../shared/twists';
 import type { BoardView, RoundView } from '../shared/view';
 import { ordinal } from '../shared/words';
 import { othersAt } from './boardModel';
@@ -255,4 +256,18 @@ export function winnerSteps(snapshot: RunSnapshot): { tag: string; where: string
 /** The button that takes a visitor on an older island to today's. */
 export function todayLabel(today: TodayLink): string {
   return `Today's island: #${today.number} ${today.name}`;
+}
+
+/** The rules in a few short entries, with this island's own numbers. Never required reading. */
+export function howItWorks(island: IslandSummary): { title: string; text: string }[] {
+  const entries = [
+    { title: 'The goal', text: 'Be on the last square after five rounds, holding more gear than anyone else there.' },
+    { title: 'A round', text: 'Everyone picks a square at the same moment: a landing, three moves of one square, then the last square.' },
+    { title: 'Sharing a square', text: 'Gear is compared before anyone picks up. The most gear takes everything on the square. Players level on the most split it.' },
+    { title: 'Hearts', text: `Anyone on the square with less gear loses a heart. You start with ${island.hearts}. Lose them all and you are out.` },
+    { title: 'Crates and the storm', text: 'A crate lands on Moves 1, 2 and 3; the map shows this move\'s and the next. The storm closes in each round, and squares it covers are lost.' },
+    { title: 'One run a day', text: 'Your first run on an island is official and goes on the leaderboard. After it you can play again for practice.' },
+  ];
+  if (island.twist !== 'none') entries.push({ title: 'This island', text: `${TWIST_INFO[island.twist].label}. ${TWIST_INFO[island.twist].blurb}` });
+  return entries;
 }

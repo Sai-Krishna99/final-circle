@@ -3,7 +3,7 @@ import { newMatch } from '../shared/engine/match';
 import { flatIsland, smallConfig } from '../shared/engine/testing';
 import type { BoardRow, RunOutcome, RunSnapshot, SeatName, StartCard } from '../shared/protocol';
 import { boardView, type RosterEntry, type RoundView } from '../shared/view';
-import { actionLabel, briefing, coachLine, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, playLabel, roundLabel, routeSteps, squareIntel, todayLabel, whyLine, winnerLine, winnerSteps } from './copy';
+import { actionLabel, briefing, howItWorks, coachLine, crateLine, describeRound, leaderLine, nextIslandIn, nextTimeLine, ordinal, playLabel, roundLabel, routeSteps, squareIntel, todayLabel, whyLine, winnerLine, winnerSteps } from './copy';
 
 const seats: SeatName[] = [
   { name: 'you', house: false },
@@ -304,5 +304,28 @@ describe('small labels', () => {
     const row: BoardRow = { username: 'ann', place: 1, shared: false, gear: 15, hearts: 2, late: false };
     expect(leaderLine(row)).toBe('1st · 15 gear · 2 hearts');
     expect(leaderLine({ ...row, place: 2, shared: true, hearts: 1, late: true })).toBe('Joint 2nd · 15 gear · 1 heart · late');
+  });
+});
+
+describe('how it works', () => {
+  const island = (twist: 'none' | 'three-hearts' | 'fog', hearts: number) => ({ id: '2026-12-01', number: 1, name: 'Stone Strand', twist, lastSquare: 24, hearts });
+
+  it('states the rules as the game applies them', () => {
+    expect(howItWorks(island('none', 2))).toEqual([
+      { title: 'The goal', text: 'Be on the last square after five rounds, holding more gear than anyone else there.' },
+      { title: 'A round', text: 'Everyone picks a square at the same moment: a landing, three moves of one square, then the last square.' },
+      { title: 'Sharing a square', text: 'Gear is compared before anyone picks up. The most gear takes everything on the square. Players level on the most split it.' },
+      { title: 'Hearts', text: 'Anyone on the square with less gear loses a heart. You start with 2. Lose them all and you are out.' },
+      { title: 'Crates and the storm', text: 'A crate lands on Moves 1, 2 and 3; the map shows this move\'s and the next. The storm closes in each round, and squares it covers are lost.' },
+      { title: 'One run a day', text: 'Your first run on an island is official and goes on the leaderboard. After it you can play again for practice.' },
+    ]);
+  });
+
+  it('uses the island\'s own hearts and adds its twist', () => {
+    const three = howItWorks(island('three-hearts', 3));
+    expect(three[3]!.text).toContain('You start with 3.');
+    expect(three).toHaveLength(7);
+    expect(three[6]).toEqual({ title: 'This island', text: 'Three hearts. Everyone starts with three hearts.' });
+    expect(howItWorks(island('fog', 2))[6]).toEqual({ title: 'This island', text: 'Fog bank. You can see how many players are on a square, not their gear.' });
   });
 });

@@ -99,6 +99,7 @@ body {
   flex-direction: column;
   gap: 10px;
   overflow: hidden;
+  position: relative;
 }
 .fc-head {
   display: flex;
@@ -567,6 +568,74 @@ body {
   border: 1.5px dashed var(--ink2);
   color: var(--ink2);
   cursor: default;
+}
+/* The bottom row: help, the move, sound. The two tools cost width, never height. */
+.fc-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.fc-actions .fc-btn {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-tool {
+  appearance: none;
+  flex: none;
+  width: 50px;
+  height: 50px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  font: 700 22px/1 var(--label);
+  cursor: pointer;
+}
+.fc-tool[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.fc-tool:focus-visible,
+.fc-btn:focus-visible,
+.fc-btn2:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+/* The rules, laid over the whole game column. */
+.fc-help {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  padding: 12px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--ground);
+  overflow-y: auto;
+}
+.fc-help .fc-head {
+  align-items: center;
+}
+.fc-rules {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fc-rules dt {
+  margin-bottom: 3px;
+}
+.fc-rules dd {
+  margin: 0;
 }
 .fc-btn2 {
   appearance: none;

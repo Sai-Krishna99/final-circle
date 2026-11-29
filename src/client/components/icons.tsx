@@ -22,3 +22,11 @@ export const TrigPoint = ({ className }: { className?: string }) => (
     <circle cx="16" cy="17" r="1.6" fill="currentColor" stroke="none" />
   </svg>
 );
+
+/** A speaker, with sound waves when on and a bar across them when off. */
+export const Speaker = ({ on }: { on: boolean }) => (
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor" stroke="none" />
+    {on ? <path d="M13 7.2a4 4 0 0 1 0 5.6M15.2 5a7 7 0 0 1 0 10" /> : <path d="M13 7.5l4.5 5M17.5 7.5l-4.5 5" />}
+  </svg>
+);

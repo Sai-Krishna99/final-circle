@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ResultsView, RunSnapshot, StartCard } from '../shared/protocol';
 import { centre } from './boardModel';
 import { GameScreen } from './components/GameScreen';
+import { HelpSheet } from './components/HelpSheet';
 import { ResultReview } from './components/ResultReview';
 import { ResultScreen } from './components/ResultScreen';
 import { RoundCard } from './components/RoundCard';
@@ -10,8 +11,21 @@ import { StartCardView } from './components/StartCardView';
 import { SEATS, runAfter } from './fixtures';
 
 const noop = (): void => undefined;
-const game = (snapshot: RunSnapshot, selected: number | null = null, error: string | null = null): string =>
-  renderToStaticMarkup(<GameScreen snapshot={snapshot} selected={selected} busy={false} error={error} onSelect={noop} onConfirm={noop} />);
+const game = (snapshot: RunSnapshot, selected: number | null = null, extra: { error?: string; help?: boolean; sound?: boolean } = {}): string =>
+  renderToStaticMarkup(
+    <GameScreen
+      snapshot={snapshot}
+      selected={selected}
+      busy={false}
+      error={extra.error ?? null}
+      help={extra.help ?? false}
+      sound={extra.sound ?? false}
+      onSelect={noop}
+      onConfirm={noop}
+      onHelp={noop}
+      onSound={noop}
+    />,
+  );
 const count = (markup: string, needle: string): number => markup.split(needle).length - 1;
 
 describe('game screen', () => {
@@ -92,9 +106,32 @@ describe('game screen', () => {
   });
 
   it('shows an error without losing the board', () => {
-    const markup = game(runAfter(1), null, 'Something went wrong. Try again.');
+    const markup = game(runAfter(1), null, { error: 'Something went wrong. Try again.' });
     expect(markup).toContain('Something went wrong. Try again.');
     expect(count(markup, 'class="fc-cell')).toBe(49);
+  });
+});
+
+describe('how it works', () => {
+  it('lists every rule in a dialog that can be closed', () => {
+    const markup = renderToStaticMarkup(<HelpSheet island={runAfter(0).island} onClose={noop} />);
+    expect(markup).toContain('role="dialog"');
+    expect(markup).toContain('aria-modal="true"');
+    expect(markup).toContain('How it works');
+    for (const title of ['The goal', 'A round', 'Sharing a square', 'Hearts', 'Crates and the storm', 'One run a day', 'This island']) expect(markup).toContain(title);
+    expect(markup).toContain('The last crate is worth 8.');
+    expect(markup).toMatch(/<button[^>]*>Close<\/button>/);
+  });
+
+  it('is offered on the game screen and drawn over the board only when asked for', () => {
+    const closed = game(runAfter(1));
+    expect(closed).toContain('aria-label="How it works"');
+    expect(closed).toContain('aria-expanded="false"');
+    expect(closed).not.toContain('role="dialog"');
+    const open = game(runAfter(1), null, { help: true });
+    expect(open).toContain('role="dialog"');
+    expect(open).toContain('aria-expanded="true"');
+    expect(count(open, 'class="fc-cell')).toBe(49);
   });
 });
 

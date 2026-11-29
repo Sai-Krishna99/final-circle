@@ -20,6 +20,8 @@ export const App = () => {
   const [error, setError] = useState<string | null>(null);
   // When the run on screen arrived, for the countdown to the next island.
   const [seenAt, setSeenAt] = useState(0);
+  const [help, setHelp] = useState(false);
+  const [sound, setSound] = useState(false);
 
   // Runs an action and shows the run it returns. If the screen had fallen out of step with the
   // server (a lost response, a double tap), the run is reloaded so the player can always go on.
@@ -97,6 +99,10 @@ export const App = () => {
       selected={selected}
       busy={busy}
       error={error}
+      help={help}
+      sound={sound}
+      onHelp={setHelp}
+      onSound={setSound}
       onSelect={setSelected}
       onConfirm={(cell) => void show(() => postMove({ round: snapshot.board.round, cell, practice: snapshot.practice }), snapshot.practice)}
     />
