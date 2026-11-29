@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { ResultsView, RunSnapshot } from '../shared/protocol';
+import type { ResultsView, RunSnapshot, StartCard } from '../shared/protocol';
 import { GameScreen } from './components/GameScreen';
 import { ResultScreen } from './components/ResultScreen';
+import { StartCardView } from './components/StartCardView';
 import { runAfter } from './fixtures';
 
 const noop = (): void => undefined;
@@ -110,5 +111,53 @@ describe('result screen', () => {
     const markup = screen({ ...finished, practice: true }, results);
     expect(markup).toContain('Practice run');
     expect(markup).toContain('Practise again');
+  });
+});
+
+describe('start card', () => {
+  const card = (overrides: Partial<StartCard> = {}): StartCard => ({
+    island: { id: '2026-12-04', number: 4, name: 'Stone Strand', twist: 'heavy-drop' },
+    played: 17,
+    loggedIn: true,
+    yours: null,
+    inProgress: false,
+    yesterday: { username: 'drift_marlow', gear: 14 },
+    streak: 3,
+    ...overrides,
+  });
+  const start = (shown: StartCard | null, error: string | null = null): string => renderToStaticMarkup(<StartCardView card={shown} error={error} onPlay={noop} />);
+
+  it('introduces the island, its twist and who has played', () => {
+    const markup = start(card());
+    expect(markup).toContain('Final Circle');
+    expect(markup).toContain('Island 4');
+    expect(markup).toContain('Stone Strand');
+    expect(markup).toContain('Heavy drop');
+    expect(markup).toContain('The last crate is worth 8.');
+    expect(markup).toContain('17');
+    expect(markup).toContain('drift_marlow');
+    expect(markup).toContain('won the island before with 14 gear');
+    expect(markup).toContain('3 days');
+    expect(markup).toContain('Play this island');
+  });
+
+  it('leaves out what it does not know', () => {
+    const markup = start(card({ played: 0, yesterday: null, streak: 1 }));
+    expect(markup).toContain('Be the first to land');
+    expect(markup).not.toContain('won the island before');
+    expect(markup).not.toContain('your streak');
+  });
+
+  it('offers the right next step to each visitor', () => {
+    expect(start(card({ loggedIn: false }))).toContain('Log in to play');
+    expect(start(card({ inProgress: true }))).toContain('Resume your run');
+    const done = start(card({ yours: { username: 'you', place: 2, shared: true, gear: 9, hearts: 1, late: false } }));
+    expect(done).toContain('See your result');
+    expect(done).toContain('You finished joint 2nd with 9 gear.');
+  });
+
+  it('says so while loading and when the island cannot be loaded', () => {
+    expect(start(null)).toContain('Loading');
+    expect(start(null, 'The island could not be loaded.')).toContain('The island could not be loaded.');
   });
 });
