@@ -6,7 +6,7 @@ import type { Cell } from '../shared/engine/grid';
 import type { ResultsView, RunSnapshot } from '../shared/protocol';
 import { getResults, getRun, postMove } from './api';
 import { GameScreen } from './components/GameScreen';
-import { ResultCard } from './components/ResultCard';
+import { ResultScreen } from './components/ResultScreen';
 import { withRecovery } from './flow';
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
@@ -17,6 +17,8 @@ export const App = () => {
   const [selected, setSelected] = useState<Cell | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // When the run on screen arrived, for the countdown to the next island.
+  const [seenAt, setSeenAt] = useState(0);
 
   // Runs an action and shows the run it returns. If the screen had fallen out of step with the
   // server (a lost response, a double tap), the run is reloaded so the player can always go on.
@@ -26,6 +28,7 @@ export const App = () => {
     try {
       const { snapshot: next } = await withRecovery(work, () => getRun(practice));
       setSnapshot(next);
+      setSeenAt(Date.now());
       setSelected(null);
       // The result still shows if the leaderboard cannot be fetched.
       if (next.outcome) setResults(await getResults().catch(() => null));
@@ -44,6 +47,7 @@ export const App = () => {
         const finished = next.outcome ? await getResults() : null;
         if (!current) return;
         setSnapshot(next);
+        setSeenAt(Date.now());
         setResults(finished);
       })
       .catch((failure: unknown) => {
@@ -71,11 +75,7 @@ export const App = () => {
   }
 
   if (snapshot.board.finished) {
-    return (
-      <main className="fc-game">
-        <ResultCard snapshot={snapshot} results={results} busy={busy} onPractice={() => void show(() => getRun(true), true)} />
-      </main>
-    );
+    return <ResultScreen snapshot={snapshot} results={results} busy={busy} now={seenAt} onPractice={() => void show(() => getRun(true), true)} />;
   }
 
   return (

@@ -221,3 +221,20 @@ export function coachLine(board: BoardView, choosing: boolean): string {
   if (board.round === 0) return 'The numbers on the map are gear. Collect more than the others before the last square.';
   return 'The most gear on a square takes everything there. Anyone with less loses a heart.';
 }
+
+const STOP_TAGS = ['L', '1', '2', '3', '▲'];
+
+/** The player's route, one line per square they stood on: where, and what it brought them. */
+export function routeSteps(snapshot: RunSnapshot): { tag: string; where: string; what: string }[] {
+  const steps: { tag: string; where: string; what: string }[] = [];
+  for (const view of snapshot.rounds) {
+    const me = view.roster.find(entry => entry.seat === 0);
+    if (view.cell === null || !me) continue;
+    let what = me.gained > 0 ? `+${me.gained} gear` : 'nothing';
+    if (me.out) what = 'out';
+    else if (me.hurt) what = 'lost a heart';
+    else if (view.round === LAST_ROUND) what = snapshot.outcome?.place === 1 ? (snapshot.outcome.shared ? 'joint win' : 'won') : 'held';
+    steps.push({ tag: STOP_TAGS[view.round] ?? String(view.round), where: cellLabel(view.cell), what });
+  }
+  return steps;
+}
