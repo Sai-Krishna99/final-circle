@@ -42,6 +42,13 @@ describe('createDailyPost', () => {
     expect(titles).toHaveLength(1);
   });
 
+  it('numbers a fresh installation\'s first post 1, whatever the date', async () => {
+    await createDailyPost(deps, during('2026-11-29'));
+    await createDailyPost(deps, during('2026-11-30'));
+    expect(titles[0]).toMatch(/^Final Circle #1: /);
+    expect(titles[1]).toMatch(/^Final Circle #2: /);
+  });
+
   it('submits one post when called twice at once', async () => {
     const results = await Promise.all([createDailyPost(deps, during(DAY1)), createDailyPost(deps, during(DAY1))]);
     expect(results.filter(result => result.created)).toHaveLength(1);

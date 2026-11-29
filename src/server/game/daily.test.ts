@@ -29,6 +29,13 @@ describe('island dates', () => {
     expect(dayNumber('2026-11-30')).toBe(0);
   });
 
+  it('numbers islands from a given first island', () => {
+    expect(dayNumber('2026-11-29', '2026-11-29')).toBe(1);
+    expect(dayNumber('2026-12-08', '2026-11-29')).toBe(10);
+    expect(dailyIsland(keyed, '2026-12-08', undefined, '2026-11-29').number).toBe(10);
+    expect(dailyIsland(keyed, '2026-12-08', undefined, '2026-11-29').twist).toBe('heavy-drop');
+  });
+
   it('closes an island at the start of the next UTC day', () => {
     expect(closesAt('2026-12-08')).toBe(Date.UTC(2026, 11, 9));
   });

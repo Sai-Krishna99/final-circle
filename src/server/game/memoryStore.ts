@@ -17,6 +17,7 @@ export class MemoryStore implements GameStore {
   private readonly postIslands = new Map<string, string>();
   private readonly rules = new Map<string, IslandRules>();
   private readonly dailyClaims = new Set<string>();
+  private firstIsland: string | null = null;
 
   private routesOn(islandId: string): RouteRecord[] {
     return [...(this.routes.get(islandId)?.values() ?? [])].map(route => structuredClone(route));
@@ -102,6 +103,11 @@ export class MemoryStore implements GameStore {
   async pinIslandRules(islandId: string, rules: IslandRules): Promise<IslandRules> {
     if (!this.rules.has(islandId)) this.rules.set(islandId, structuredClone(rules));
     return structuredClone(this.rules.get(islandId) as IslandRules);
+  }
+
+  async pinFirstIsland(islandId: string): Promise<string> {
+    this.firstIsland ??= islandId;
+    return this.firstIsland;
   }
 
   async getPostIsland(postId: string): Promise<string | null> {

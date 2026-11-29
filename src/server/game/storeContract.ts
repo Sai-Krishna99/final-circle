@@ -164,6 +164,12 @@ export function describeStore(name: string, make: () => GameStore): void {
       expect(await store.claimDailyPost(ISLAND)).toBe(true);
     });
 
+    it('remembers the first island this installation ever opened', async () => {
+      expect(await store.pinFirstIsland('2026-12-05')).toBe('2026-12-05');
+      expect(await store.pinFirstIsland('2026-12-09')).toBe('2026-12-05');
+      expect(await store.pinFirstIsland('2026-12-01')).toBe('2026-12-05');
+    });
+
     it('keeps islands separate', async () => {
       await store.addRoute(ISLAND, route('t2_ann'));
       expect(await store.routeCount('2026-12-02')).toBe(0);

@@ -56,6 +56,12 @@ describe('open', () => {
     expect((await service.open(session('ann', during(DAY2, 0)), DAY2)).board.round).toBe(0);
   });
 
+  it('numbers islands from the first one this installation opened', async () => {
+    expect((await service.open(session('ann', during(DAY2)), DAY2)).island.number).toBe(1);
+    expect((await service.open(session('ann', during(DAY4)), DAY4)).island.number).toBe(3);
+    expect((await service.card(DAY2, during(DAY4), null)).island.number).toBe(1);
+  });
+
   it('rejects an island id that is not a date', async () => {
     await expect(service.open(session('ann'), 'tomorrow')).rejects.toThrow(Error);
   });

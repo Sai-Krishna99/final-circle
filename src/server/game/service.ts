@@ -226,7 +226,8 @@ export class GameService {
   private async island(islandId: string, now: number): Promise<DailyIsland> {
     if (now < opensAt(islandId)) throw new RunStateError('This island has not opened yet.');
     const rules = await this.store.pinIslandRules(islandId, dailyRules(islandId));
-    return dailyIsland(this.keyed, islandId, rules);
+    const first = await this.store.pinFirstIsland(islandId);
+    return dailyIsland(this.keyed, islandId, rules, first);
   }
 
   /** As `island`, for a player. Throws if the visitor is not logged in. */

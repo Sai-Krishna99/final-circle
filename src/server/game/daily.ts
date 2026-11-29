@@ -30,9 +30,9 @@ export function islandIdAt(now: number): string {
   return new Date(now).toISOString().slice(0, 10);
 }
 
-/** 1 for the first island. */
-export function dayNumber(islandId: string): number {
-  return Math.round((startOf(islandId) - startOf(FIRST_ISLAND)) / DAY_MS) + 1;
+/** An island's number, counting from `first` as 1. Each installation numbers its islands from the first one it opened. */
+export function dayNumber(islandId: string, first: string = FIRST_ISLAND): number {
+  return Math.round((startOf(islandId) - startOf(first)) / DAY_MS) + 1;
 }
 
 /** The first millisecond of the island's own UTC day. */
@@ -65,9 +65,12 @@ export function dailyRules(islandId: string): IslandRules {
   return { twist, config: configFor(twist) };
 }
 
-/** Builds an island. Pass the rules it was pinned to, so later tuning never changes an island already played. */
-export function dailyIsland(keyed: Keyed, islandId: string, rules: IslandRules = dailyRules(islandId)): DailyIsland {
-  const number = dayNumber(islandId);
+/**
+ * Builds an island. Pass the rules it was pinned to, so later tuning never changes an island already
+ * played, and the installation's first island, so its number counts from there.
+ */
+export function dailyIsland(keyed: Keyed, islandId: string, rules: IslandRules = dailyRules(islandId), firstIsland: string = FIRST_ISLAND): DailyIsland {
+  const number = dayNumber(islandId, firstIsland);
   const { twist, config } = rules;
   const first = FIRST_WORDS[keyed(`name-a:${islandId}`) % FIRST_WORDS.length] as string;
   const second = SECOND_WORDS[keyed(`name-b:${islandId}`) % SECOND_WORDS.length] as string;

@@ -88,6 +88,8 @@ export interface GameStore {
   setWinner(islandId: string, winner: RouteRecord): Promise<boolean>;
   /** Stores the rules if the island has none yet, and returns the rules the island is pinned to. */
   pinIslandRules(islandId: string, rules: IslandRules): Promise<IslandRules>;
+  /** Stores the island as this installation's first if it has none yet, and returns the first. Islands are numbered from it. */
+  pinFirstIsland(islandId: string): Promise<string>;
   getPostIsland(postId: string): Promise<string | null>;
   setPostIsland(postId: string, islandId: string): Promise<void>;
   /** Claims the scheduled post for an island. True the first time only, so the daily job posts once. */

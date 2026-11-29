@@ -33,7 +33,8 @@ export async function createDailyPost(deps: PostDeps, now: number, force = false
   if (!claimed && !force) return { postId: null, islandId, created: false };
   try {
     const rules = await deps.store.pinIslandRules(islandId, dailyRules(islandId));
-    const postId = await deps.submit(postTitle(dailyIsland(deps.keyed, islandId, rules)));
+    const first = await deps.store.pinFirstIsland(islandId);
+    const postId = await deps.submit(postTitle(dailyIsland(deps.keyed, islandId, rules, first)));
     await deps.store.setPostIsland(postId, islandId);
     return { postId, islandId, created: true };
   } catch (error) {

@@ -41,6 +41,7 @@ const keys = {
   rules: (islandId: string) => `fc:rules:${islandId}`,
   post: (postId: string) => `fc:post:${postId}`,
   daily: (islandId: string) => `fc:daily:${islandId}`,
+  first: 'fc:first-island',
 };
 
 function parse<T>(text: string | null | undefined): T | null {
@@ -163,6 +164,11 @@ export class RedisStore implements GameStore {
   async pinIslandRules(islandId: string, rules: IslandRules): Promise<IslandRules> {
     await this.redis.set(keys.rules(islandId), JSON.stringify(rules), { nx: true });
     return parse<IslandRules>(await this.redis.get(keys.rules(islandId))) ?? rules;
+  }
+
+  async pinFirstIsland(islandId: string): Promise<string> {
+    await this.redis.set(keys.first, islandId, { nx: true });
+    return (await this.redis.get(keys.first)) ?? islandId;
   }
 
   async getPostIsland(postId: string): Promise<string | null> {
