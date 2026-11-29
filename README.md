@@ -1,6 +1,6 @@
 # Final Circle
 
-Final Circle is a daily battle royale for Reddit that takes about a minute. Every day a new island is posted. You land, make three moves and walk to the last square, one tap at a time, against 23 opponents who are the recorded runs of the redditors who played that island before you.
+Final Circle is a daily battle royale for Reddit, played in five quick rounds. Every day a new island is posted. You land, make three moves and walk to the last square, one tap at a time, against 23 opponents: the recorded runs of redditors who played that island before you, with clearly labelled house players in any seat not yet filled.
 
 It is a Devvit Web app, built for Reddit's Game of the Day hackathon. App page: https://developers.reddit.com/apps/final-circle
 
@@ -19,7 +19,7 @@ Between rounds the storm closes in around the last square, and squares it covers
 This is the whole game, so it is worth stating exactly:
 
 - Gear is compared **before** anyone picks anything up.
-- The player with the most gear takes everything on the square, crate included. Players level on the most gear split it.
+- The player with the most gear takes everything on the square, crate included. Players level on the most gear split it, each share rounded up.
 - Everyone on the square with less gear loses a heart. You start with two. With none left you are out.
 
 A crate cannot save you from a stronger player who walks onto the same square. The skill is reading where the crowd will go: take the quiet square with a little gear, or contest the crate.
@@ -28,13 +28,13 @@ Places go by how far you got, then gear, then hearts.
 
 ### After the run
 
-The result screen says where you placed and why in one sentence, and names one thing to try next time (for example, the biggest crate you were close to and who took it). A small map shows your route, the route of the player who won your match, and where everyone landed. Below it is the island's leaderboard.
+The result screen says where you placed and why in one sentence, and names one thing to try next time (for example, the biggest crate you missed, how far away it was and who took it). A small map shows your route, the route of the player who won your match, and where everyone landed. Below it is the island's leaderboard.
 
 One run per island is official. After it you can play the island again for practice; practice runs never reach the leaderboard.
 
 ## What other redditors add
 
-- **Opponents are real runs.** When you finish, your five squares are saved as a route. Later players on the same island meet you, under your username, as one of their 23 opponents. Until enough people have played, the rest of the lobby is house players, always labelled "House".
+- **Opponents are real runs.** When you finish, the squares you chose are saved as a route. Later players on the same island can meet you, under your username, as one of their 23 opponents; each lobby is drawn from the most recent routes. A recorded opponent replays its squares, and plays on like a house player if it outlives its recording. Until enough people have played, the rest of the lobby is house players, always labelled "House".
 - **Leaderboard.** Each island has one, ordered by place, gear, hearts and then earlier finish.
 - **Results as comments.** One tap posts your result as a comment, written by the game from the run itself, as a reply to a pinned results thread on the island's post. The text never names a square, so it spoils nothing.
 - **Winner flair.** When a day closes, its winner gets the flair "Island N winner", and the next island's start card names them.
@@ -69,7 +69,7 @@ An old post is never a dead end. It keeps its own island for good, and anyone wh
 ## Playing comfortably
 
 - Works in light and dark, at phone width first, with no scrolling inside the post.
-- First-run coaching explains each step once. A "How it works" sheet is always one tap away and never required.
+- Coaching lines appear during your first official run only. A "How it works" sheet is one tap away during a run and on the result, and never required.
 - Sound is off until you turn it on. All sounds are synthesised; nothing is downloaded.
 - Every square is described in words for screen readers, controls have a visible keyboard focus, and motion is switched off for people who ask their device to reduce it.
 
@@ -93,15 +93,15 @@ npm install
 npm test
 ```
 
-A local preview serves the real client against the real game service with in-memory storage, with every screen side by side at http://localhost:5180/:
+A local preview serves the real client against the real game service with in-memory storage. http://localhost:5180/ shows the game screen and the start card side by side at several phone sizes:
 
 ```bash
 npm run preview
 ```
 
-Set `PREVIEW_DONE=1` to open on a finished run, and `PREVIEW_OLD=1` to view yesterday's island.
+Set `PREVIEW_DONE=1` to open on the result screen of a finished run, and `PREVIEW_OLD=1` to view yesterday's island.
 
-To play it on Reddit, log in with `npx devvit login` and start a playtest, which uploads the app privately to a test subreddit:
+To play it on Reddit, log in with `npx devvit login` and start a playtest, which uploads the app privately to a test subreddit. `devvit.json` names this project's own app and test subreddit, so change `name` and `dev.subreddit` there to run a copy of your own:
 
 ```bash
 npm run dev
@@ -115,7 +115,8 @@ npm run dev
 | `src/server` | Game service, storage, daily posts, routes, the Devvit glue |
 | `src/client` | Start card, game screen, result screen, styles |
 | `tools` | Local preview server, the script that draws the listing icon |
-| `docs/superpowers` | The design and the implementation plans, each with what changed after review |
+| `assets` | The listing icon |
+| `docs/superpowers` | The design and the implementation plans |
 | `spike` | Early throwaway prototypes used to test the idea before any of this was built |
 
 ## License

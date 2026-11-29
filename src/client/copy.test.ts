@@ -312,12 +312,12 @@ describe('how it works', () => {
 
   it('states the rules as the game applies them', () => {
     expect(howItWorks(island('none', 2))).toEqual([
-      { title: 'The goal', text: 'Be on the last square after five rounds, holding more gear than anyone else there.' },
-      { title: 'A round', text: 'Everyone picks a square at the same moment: a landing, three moves of one square, then the last square.' },
-      { title: 'Sharing a square', text: 'Gear is compared before anyone picks up. The most gear takes everything on the square. Players level on the most split it.' },
+      { title: 'The goal', text: 'Outlast the others and reach the last square with the most gear. Places go by how far you got, then gear, then hearts.' },
+      { title: 'A round', text: 'Everyone picks a square at the same moment: a landing, three moves of up to one square, then the last square.' },
+      { title: 'Sharing a square', text: 'Gear is compared before anyone picks up. The most gear takes everything on the square. Players level on the most split it, rounding up.' },
       { title: 'Hearts', text: 'Anyone on the square with less gear loses a heart. You start with 2. Lose them all and you are out.' },
-      { title: 'Crates and the storm', text: 'A crate lands on Moves 1, 2 and 3; the map shows this move\'s and the next. The storm closes in each round, and squares it covers are lost.' },
-      { title: 'One run a day', text: 'Your first run on an island is official and goes on the leaderboard. After it you can play again for practice.' },
+      { title: 'Crates and the storm', text: 'A crate lands on Moves 1, 2 and 3; the map shows this move\'s and the next. The storm closes in each round, and squares it covers can no longer be entered.' },
+      { title: 'One official run', text: 'Your first run on an island is official and goes on the leaderboard. After it you can play again for practice.' },
     ]);
   });
 

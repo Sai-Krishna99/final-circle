@@ -1,7 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ResultsView, RunSnapshot } from '../../shared/protocol';
 import { TWIST_INFO } from '../../shared/twists';
-import { leaderLine, nextIslandIn, nextTimeLine, ordinal, todayLabel, whyLine } from '../copy';
+import {
+  leaderLine,
+  nextIslandIn,
+  nextTimeLine,
+  ordinal,
+  todayLabel,
+  whyLine,
+} from '../copy';
+import { HelpSheet } from './HelpSheet';
 import { ResultReview, type ReviewView } from './ResultReview';
 import { Heart } from './icons';
 
@@ -12,6 +20,9 @@ type ResultScreenProps = {
   busy: boolean;
   error: string | null;
   now: number;
+  /** The "How it works" sheet is open. */
+  help: boolean;
+  onHelp: (open: boolean) => void;
   onPractice: () => void;
   /** Opens a Reddit address: today's post, or the player's own comment. */
   onOpen: (url: string) => void;
@@ -22,7 +33,19 @@ type ResultScreenProps = {
 const TOP = 5;
 
 /** The end of a run: where the player finished, why, the route they took, and how the day stands. */
-export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, onOpen, onComment }: ResultScreenProps) => {
+export const ResultScreen = ({
+  snapshot,
+  results,
+  busy,
+  error,
+  now,
+  help,
+  onHelp,
+  onPractice,
+  onOpen,
+  onComment,
+}: ResultScreenProps) => {
+  const helpButton = useRef<HTMLButtonElement>(null);
   const [view, setView] = useState<ReviewView>('route');
   const { outcome, island, seats } = snapshot;
   if (!outcome) return null;
@@ -30,114 +53,175 @@ export const ResultScreen = ({ snapshot, results, busy, error, now, onPractice, 
   const fullHearts = Math.max(island.hearts, outcome.hearts);
   const me = seats[0]?.name;
   const today = results?.today ?? null;
-  const canComment = !snapshot.practice && results !== null && results.yours !== null;
+  const canComment =
+    !snapshot.practice && results !== null && results.yours !== null;
   const commentUrl = results?.commented ? results.commentUrl : null;
-  const streak = results && results.stats.streak > 1 ? `Streak: ${results.stats.streak} days. ` : '';
+  const streak =
+    results && results.stats.streak > 1
+      ? `Streak: ${results.stats.streak} days. `
+      : '';
   const rank = results?.yours?.rank ?? null;
   // Five rows at most: the player's own row takes the last place when they are further down.
   const listed = rank !== null && rank > TOP ? TOP - 1 : TOP;
 
   return (
     <main className="fc-game fc-result">
-      <header className="fc-head">
-        <div className="fc-title">
-          <span className="fc-cap">
-            Island {island.number} · {TWIST_INFO[island.twist].label}
-          </span>
-          <h1 className="fc-name">{island.name}</h1>
-        </div>
-        <span className="fc-cap fc-tag">{snapshot.practice ? 'Practice run' : 'Official run'}</span>
-      </header>
-
-      <section className="fc-outcome">
-        <div className="fc-head">
-          <div className="fc-place">
-            <span>{ordinal(outcome.place)}</span>
-            <span className="fc-place-notes">
-              {outcome.shared ? <span className="fc-cap">Joint</span> : null}
-              <span className="fc-cap">of {outcome.players}</span>
+      <div className="fc-under" inert={help}>
+        <header className="fc-head">
+          <div className="fc-title">
+            <span className="fc-cap">
+              Island {island.number} · {TWIST_INFO[island.twist].label}
             </span>
+            <h1 className="fc-name">{island.name}</h1>
           </div>
-          <div className="fc-stats">
-            <div className="fc-stat">
-              <span className="fc-stat-value">
-                <span className="fc-gear-mark" />
-                <span className="fc-num">{outcome.gear}</span>
-              </span>
-              <span className="fc-cap">Gear</span>
-            </div>
-            <div className="fc-stat">
-              <span className="fc-stat-value" role="img" aria-label={`${outcome.hearts} of ${fullHearts} hearts left`}>
-                {Array.from({ length: fullHearts }, (_, index) => (
-                  <Heart key={index} lost={index >= outcome.hearts} />
-                ))}
-              </span>
-              <span className="fc-cap">Hearts</span>
-            </div>
+          <div className="fc-head-tools">
+            <span className="fc-cap fc-tag">
+              {snapshot.practice ? 'Practice run' : 'Official run'}
+            </span>
+            <button
+              ref={helpButton}
+              type="button"
+              className="fc-tool small"
+              aria-label="How it works"
+              aria-expanded={help}
+              onClick={() => onHelp(true)}
+            >
+              ?
+            </button>
           </div>
-        </div>
-        <p className="fc-line">
-          <b>Why:</b> {whyLine(snapshot)}
-        </p>
-        <p className="fc-line">
-          <b>Next time:</b> {nextTimeLine(snapshot)}
-        </p>
-      </section>
+        </header>
 
-      <ResultReview snapshot={snapshot} landings={results?.landings ?? null} view={view} onView={setView} />
-
-      {results ? (
-        <section className="fc-board-list">
+        <section className="fc-outcome">
           <div className="fc-head">
-            <span className="fc-cap">Leaderboard</span>
-            <span className="fc-cap">{results.played} played</span>
+            <div className="fc-place">
+              <span>{ordinal(outcome.place)}</span>
+              <span className="fc-place-notes">
+                {outcome.shared ? <span className="fc-cap">Joint</span> : null}
+                <span className="fc-cap">of {outcome.players}</span>
+              </span>
+            </div>
+            <div className="fc-stats">
+              <div className="fc-stat">
+                <span className="fc-stat-value">
+                  <span className="fc-gear-mark" />
+                  <span className="fc-num">{outcome.gear}</span>
+                </span>
+                <span className="fc-cap">Gear</span>
+              </div>
+              <div className="fc-stat">
+                <span
+                  className="fc-stat-value"
+                  role="img"
+                  aria-label={`${outcome.hearts} of ${fullHearts} hearts left`}
+                >
+                  {Array.from({ length: fullHearts }, (_, index) => (
+                    <Heart key={index} lost={index >= outcome.hearts} />
+                  ))}
+                </span>
+                <span className="fc-cap">Hearts</span>
+              </div>
+            </div>
           </div>
-          <ol className="fc-rows">
-            {results.leaderboard.slice(0, listed).map((row, index) => (
-              <li key={`${row.username}-${index}`} className={row.username === me ? 'fc-row mine' : 'fc-row'}>
-                <span className="fc-rank">{index + 1}</span>
-                <span className="fc-who">{row.username}</span>
-                <span className="fc-gear">{leaderLine(row)}</span>
-              </li>
-            ))}
-            {results.yours && rank !== null && rank > TOP ? (
-              <li className="fc-row mine">
-                <span className="fc-rank">{rank}</span>
-                <span className="fc-who">{results.yours.username}</span>
-                <span className="fc-gear">{leaderLine(results.yours)}</span>
-              </li>
-            ) : null}
-          </ol>
+          <p className="fc-line">
+            <b>Why:</b> {whyLine(snapshot)}
+          </p>
+          <p className="fc-line">
+            <b>Next time:</b> {nextTimeLine(snapshot)}
+          </p>
         </section>
-      ) : null}
 
-      {error ? <p className="fc-error">{error}</p> : null}
-      <footer className="fc-foot">
-        <div className="fc-foot-actions">
-          <button type="button" className="fc-btn2" disabled={busy} onClick={onPractice}>
-            Play again (practice)
-          </button>
-          {canComment && commentUrl ? (
-            <button type="button" className="fc-btn2" onClick={() => onOpen(commentUrl)}>
-              See your comment
+        <ResultReview
+          snapshot={snapshot}
+          landings={results?.landings ?? null}
+          view={view}
+          onView={setView}
+        />
+
+        {results ? (
+          <section className="fc-board-list">
+            <div className="fc-head">
+              <span className="fc-cap">Leaderboard</span>
+              <span className="fc-cap">{results.played} played</span>
+            </div>
+            <ol className="fc-rows">
+              {results.leaderboard.slice(0, listed).map((row, index) => (
+                <li
+                  key={`${row.username}-${index}`}
+                  className={row.username === me ? 'fc-row mine' : 'fc-row'}
+                >
+                  <span className="fc-rank">{index + 1}</span>
+                  <span className="fc-who">{row.username}</span>
+                  <span className="fc-gear">{leaderLine(row)}</span>
+                </li>
+              ))}
+              {results.yours && rank !== null && rank > TOP ? (
+                <li className="fc-row mine">
+                  <span className="fc-rank">{rank}</span>
+                  <span className="fc-who">{results.yours.username}</span>
+                  <span className="fc-gear">{leaderLine(results.yours)}</span>
+                </li>
+              ) : null}
+            </ol>
+          </section>
+        ) : null}
+
+        {error ? <p className="fc-error">{error}</p> : null}
+        <footer className="fc-foot">
+          <div className="fc-foot-actions">
+            <button
+              type="button"
+              className="fc-btn2"
+              disabled={busy}
+              onClick={onPractice}
+            >
+              Play again (practice)
             </button>
-          ) : canComment ? (
-            <button type="button" className="fc-btn2" disabled={busy || results.commented} onClick={onComment}>
-              {results.commented ? 'Posted to the comments' : 'Post result as comment'}
-            </button>
-          ) : null}
-        </div>
-        <span className="fc-small">
-          {streak}
-          {today ? (
-            <button type="button" className="fc-link" onClick={() => onOpen(today.url)}>
-              {todayLabel(today)}
-            </button>
-          ) : (
-            `Next island in ${nextIslandIn(now)}.`
-          )}
-        </span>
-      </footer>
+            {canComment && commentUrl ? (
+              <button
+                type="button"
+                className="fc-btn2"
+                onClick={() => onOpen(commentUrl)}
+              >
+                See your comment
+              </button>
+            ) : canComment ? (
+              <button
+                type="button"
+                className="fc-btn2"
+                disabled={busy || results.commented}
+                onClick={onComment}
+              >
+                {results.commented
+                  ? 'Posted to the comments'
+                  : 'Post result as comment'}
+              </button>
+            ) : null}
+          </div>
+          <span className="fc-small">
+            {streak}
+            {today ? (
+              <button
+                type="button"
+                className="fc-link"
+                onClick={() => onOpen(today.url)}
+              >
+                {todayLabel(today)}
+              </button>
+            ) : (
+              `Next island in ${nextIslandIn(now)}.`
+            )}
+          </span>
+        </footer>
+      </div>
+      {help ? (
+        <HelpSheet
+          island={island}
+          onClose={() => {
+            onHelp(false);
+            helpButton.current?.focus();
+          }}
+        />
+      ) : null}
     </main>
   );
 };

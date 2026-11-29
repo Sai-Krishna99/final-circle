@@ -28,7 +28,7 @@ describe('cueFor', () => {
     expect(cueFor(after([]), landed)).toBe('move');
     expect(cueFor(landed, after([round(0, mine()), round(1, mine({ gained: 3 }))]))).toBe('gain');
     expect(cueFor(landed, after([round(0, mine()), round(1, mine({ hurt: true }))]))).toBe('hurt');
-    expect(cueFor(landed, after([round(0, mine()), round(1, mine({ hurt: true, gained: 0 }))]))).toBe('hurt');
+    expect(cueFor(landed, after([round(0, mine()), round(1, mine({ hurt: true, gained: 2 }))]))).toBe('hurt');
   });
 
   it('plays one sound for the end of a run, however many rounds went by', () => {

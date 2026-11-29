@@ -13,7 +13,8 @@ import { cueFor } from './cues';
 import { postOnce, resultsFor, withRecovery } from './flow';
 import { deviceStorage, readSound, writeSound } from './soundPref';
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : 'Something went wrong. Try again.';
 
 export const App = () => {
   const [snapshot, setSnapshot] = useState<RunSnapshot | null>(null);
@@ -23,7 +24,8 @@ export const App = () => {
   const [error, setError] = useState<string | null>(null);
   // When the run on screen arrived, for the countdown to the next island.
   const [seenAt, setSeenAt] = useState(0);
-  const [help, setHelp] = useState(false);
+  // The help sheet belongs to the run it was opened on: when another run or round arrives, it is closed.
+  const [helpOn, setHelpOn] = useState<RunSnapshot | null>(null);
   // Off until the player turns it on. The refs let the callbacks below see the latest values.
   const [sound, setSound] = useState(() => readSound(deviceStorage()));
   const soundOn = useRef(sound);
@@ -48,29 +50,36 @@ export const App = () => {
 
   // Runs an action and shows the run it returns. If the screen had fallen out of step with the
   // server (a lost response, a double tap), the run is reloaded so the player can always go on.
-  const show = useCallback(async (work: () => Promise<RunSnapshot>, practice: boolean) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const { snapshot: next } = await withRecovery(work, () => getRun(practice));
-      hear(next);
-      setSnapshot(next);
-      setSeenAt(Date.now());
-      setSelected(null);
-      if (next.outcome) setResults(await resultsFor(next, getResults));
-    } catch (failure) {
-      setError(messageOf(failure));
-    } finally {
-      setBusy(false);
-    }
-  }, [hear]);
+  const show = useCallback(
+    async (work: () => Promise<RunSnapshot>, practice: boolean) => {
+      setBusy(true);
+      setError(null);
+      try {
+        const { snapshot: next } = await withRecovery(work, () =>
+          getRun(practice)
+        );
+        hear(next);
+        setSnapshot(next);
+        setSeenAt(Date.now());
+        setSelected(null);
+        if (next.outcome) setResults(await resultsFor(next, getResults));
+      } catch (failure) {
+        setError(messageOf(failure));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [hear]
+  );
 
   const comment = useCallback(async () => {
     setBusy(true);
     setError(null);
     try {
       const commentUrl = await postOnce(postResult, getResults);
-      setResults((shown) => (shown ? { ...shown, commented: true, commentUrl } : shown));
+      setResults((shown) =>
+        shown ? { ...shown, commented: true, commentUrl } : shown
+      );
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
@@ -104,9 +113,16 @@ export const App = () => {
   if (!snapshot) {
     return (
       <main className="fc-game">
-        <p className={error ? 'fc-error' : 'fc-line'}>{error ?? 'Loading the island…'}</p>
+        <p className={error ? 'fc-error' : 'fc-line'}>
+          {error ?? 'Loading the island…'}
+        </p>
         {error ? (
-          <button type="button" className="fc-btn" disabled={busy} onClick={() => void show(() => getRun(false), false)}>
+          <button
+            type="button"
+            className="fc-btn"
+            disabled={busy}
+            onClick={() => void show(() => getRun(false), false)}
+          >
             Try again
           </button>
         ) : null}
@@ -114,8 +130,24 @@ export const App = () => {
     );
   }
 
+  const help = helpOn === snapshot;
+  const setHelp = (open: boolean): void => setHelpOn(open ? snapshot : null);
+
   if (snapshot.board.finished) {
-    return <ResultScreen snapshot={snapshot} results={results} busy={busy} error={error} now={seenAt} onPractice={() => void show(() => getRun(true), true)} onOpen={navigateTo} onComment={() => void comment()} />;
+    return (
+      <ResultScreen
+        snapshot={snapshot}
+        results={results}
+        busy={busy}
+        error={error}
+        now={seenAt}
+        help={help}
+        onHelp={setHelp}
+        onPractice={() => void show(() => getRun(true), true)}
+        onOpen={navigateTo}
+        onComment={() => void comment()}
+      />
+    );
   }
 
   return (
@@ -132,7 +164,19 @@ export const App = () => {
         setSelected(cell);
         if (soundOn.current) play('tap');
       }}
-      onConfirm={(cell) => void show(() => postMove({ round: snapshot.board.round, cell, practice: snapshot.practice }), snapshot.practice)}
+      onConfirm={(cell) => {
+        // The tap is the moment a browser lets sound start, so the round's sound can play when it arrives.
+        if (soundOn.current) unlock();
+        void show(
+          () =>
+            postMove({
+              round: snapshot.board.round,
+              cell,
+              practice: snapshot.practice,
+            }),
+          snapshot.practice
+        );
+      }}
     />
   );
 };

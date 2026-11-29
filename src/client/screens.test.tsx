@@ -117,8 +117,10 @@ describe('how it works', () => {
     const markup = renderToStaticMarkup(<HelpSheet island={runAfter(0).island} onClose={noop} />);
     expect(markup).toContain('role="dialog"');
     expect(markup).toContain('aria-modal="true"');
+    expect(markup).toContain('aria-labelledby="fc-help-title"');
+    expect(markup).toContain('<h2 id="fc-help-title"');
     expect(markup).toContain('How it works');
-    for (const title of ['The goal', 'A round', 'Sharing a square', 'Hearts', 'Crates and the storm', 'One run a day', 'This island']) expect(markup).toContain(title);
+    for (const title of ['The goal', 'A round', 'Sharing a square', 'Hearts', 'Crates and the storm', 'One official run', 'This island']) expect(markup).toContain(title);
     expect(markup).toContain('The last crate is worth 8.');
     expect(markup).toMatch(/<button[^>]*>Close<\/button>/);
   });
@@ -133,15 +135,29 @@ describe('how it works', () => {
     expect(open).toContain('aria-expanded="true"');
     expect(count(open, 'class="fc-cell')).toBe(49);
   });
+
+  it('puts the game out of reach while the sheet is open, and back in reach when it closes', () => {
+    expect(game(runAfter(1), null, { help: true })).toContain('<div class="fc-under" inert="">');
+    expect(game(runAfter(1))).toContain('<div class="fc-under">');
+  });
+
+  it('is offered on the result screen too', () => {
+    const finished = runAfter(5, { outcome: { place: 2, shared: false, players: 6, gear: 4, hearts: 1, winners: [1] } });
+    const result = (help: boolean): string =>
+      renderToStaticMarkup(<ResultScreen snapshot={finished} results={null} busy={false} error={null} now={0} help={help} onHelp={noop} onPractice={noop} onOpen={noop} onComment={noop} />);
+    expect(result(false)).toContain('aria-label="How it works"');
+    expect(result(false)).not.toContain('role="dialog"');
+    expect(result(true)).toContain('role="dialog"');
+    expect(result(true)).toContain('<div class="fc-under" inert="">');
+  });
 });
 
 describe('the sound button', () => {
-  it('says what a tap will do, and is off unless turned on', () => {
+  it('keeps one name and reports whether it is on', () => {
     const off = game(runAfter(1));
-    expect(off).toContain('aria-label="Turn sound on"');
-    expect(off).toMatch(/aria-label="Turn sound on" aria-pressed="false"/);
+    expect(off).toMatch(/aria-label="Sound" aria-pressed="false"/);
     const on = game(runAfter(1), null, { sound: true });
-    expect(on).toMatch(/aria-label="Turn sound off" aria-pressed="true"/);
+    expect(on).toMatch(/aria-label="Sound" aria-pressed="true"/);
   });
 });
 
@@ -162,7 +178,7 @@ describe('result screen', () => {
   };
   const now = Date.parse('2026-12-04T17:48:00Z');
   const screen = (snapshot: RunSnapshot, loaded: ResultsView | null, error: string | null = null): string =>
-    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} onPractice={noop} onOpen={noop} onComment={noop} />);
+    renderToStaticMarkup(<ResultScreen snapshot={snapshot} results={loaded} busy={false} error={error} now={now} help={false} onHelp={noop} onPractice={noop} onOpen={noop} onComment={noop} />);
 
   it('gives the place, the reason and something to try', () => {
     const markup = screen(finished, results);
@@ -265,7 +281,7 @@ describe('result screen', () => {
   });
 
   it('keeps each button\'s own name while something is in progress', () => {
-    const markup = renderToStaticMarkup(<ResultScreen snapshot={finished} results={results} busy error={null} now={now} onPractice={noop} onOpen={noop} onComment={noop} />);
+    const markup = renderToStaticMarkup(<ResultScreen snapshot={finished} results={results} busy error={null} now={now} help={false} onHelp={noop} onPractice={noop} onOpen={noop} onComment={noop} />);
     expect(markup).toContain('Play again (practice)');
     expect(markup).toContain('Post result as comment');
     expect(markup).not.toContain('Working');

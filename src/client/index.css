@@ -569,6 +569,20 @@ body {
   color: var(--ink2);
   cursor: default;
 }
+/* Wraps everything the help sheet covers, so it can be put out of reach as one. It adds no box. */
+.fc-under {
+  display: contents;
+}
+.fc-head-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fc-tool.small {
+  width: 44px;
+  height: 44px;
+}
 /* The bottom row: help, the move, sound. The two tools cost width, never height. */
 .fc-actions {
   flex: none;

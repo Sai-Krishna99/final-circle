@@ -113,3 +113,24 @@ sound: boolean; onSound: (on: boolean) => void;
 ## Not in this plan
 
 The Devpost text and video, the public demo subreddit, making the repo public, and the items deferred by plans 4 and 5.
+
+---
+
+## Changes after the final review
+
+The whole-branch review (2026-11-29) found no Critical and four Important items, plus wording corrections.
+
+**Different from the plan as written**
+
+- The help text changed to match the engine. Entry 1 is "Outlast the others and reach the last square with the most gear. Places go by how far you got, then gear, then hearts." Entry 2 says "three moves of up to one square". Entry 3 ends "split it, rounding up." Entry 5 ends "squares it covers can no longer be entered." Entry 6 is titled "One official run".
+- "How it works" is on the result screen as well as the game screen (`ResultScreen` takes `help` and `onHelp`).
+- The sound button is always named "Sound"; `aria-pressed` says whether it is on.
+- `game.tsx` does not store whether the sheet is open. It stores which run snapshot it was opened on, so any new round or run closes it.
+- While the sheet is open, everything under it is `inert` (a `fc-under` wrapper that adds no box).
+- `audio.ts`: a sound that cannot start within 300 ms is dropped; confirming a move unlocks audio when sound is on.
+
+**Still open**
+
+- The owner's checks: listen to the sounds on a phone and on desktop; the icon on the app page; light mode by eye.
+- The README has no demo link or screenshot yet, because neither exists.
+- No DOM test environment, so Escape, focus and the container's wiring are checked by hand only.
