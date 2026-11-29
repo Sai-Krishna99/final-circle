@@ -2,16 +2,12 @@ import './index.css';
 
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LAST_ROUND } from '../shared/engine/config';
 import type { Cell } from '../shared/engine/grid';
 import type { ResultsView, RunSnapshot } from '../shared/protocol';
-import { TWIST_INFO } from '../shared/twists';
 import { getResults, getRun, postMove } from './api';
-import { Board } from './components/Board';
+import { GameScreen } from './components/GameScreen';
 import { ResultCard } from './components/ResultCard';
-import { RoundCard } from './components/RoundCard';
 import { withRecovery } from './flow';
-import { actionLabel, roundLabel } from './copy';
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
 
@@ -63,10 +59,10 @@ export const App = () => {
 
   if (!snapshot) {
     return (
-      <main className="flex flex-col items-start gap-2 p-4 text-sm text-slate-900 dark:text-slate-100">
-        <p>{error ?? 'Loading the island...'}</p>
+      <main className="fc-game">
+        <p className={error ? 'fc-error' : 'fc-line'}>{error ?? 'Loading the island…'}</p>
         {error ? (
-          <button type="button" disabled={busy} onClick={() => void show(() => getRun(false), false)} className="rounded bg-orange-600 px-4 py-2 font-semibold text-white disabled:opacity-40">
+          <button type="button" className="fc-btn" disabled={busy} onClick={() => void show(() => getRun(false), false)}>
             Try again
           </button>
         ) : null}
@@ -74,48 +70,23 @@ export const App = () => {
     );
   }
 
-  const { board, island } = snapshot;
-  const target = board.round === LAST_ROUND ? board.lastSquare : selected;
-  const lastRound = snapshot.rounds.at(-1);
-  const hearts = '♥'.repeat(board.you.hearts) || '–';
+  if (snapshot.board.finished) {
+    return (
+      <main className="fc-game">
+        <ResultCard snapshot={snapshot} results={results} busy={busy} onPractice={() => void show(() => getRun(true), true)} />
+      </main>
+    );
+  }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-[420px] flex-col gap-2 bg-white p-3 text-sm text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-      <header>
-        <h1 className="text-lg font-bold leading-tight">
-          Final Circle #{island.number}: {island.name}
-        </h1>
-        <p className="text-[12px] text-slate-600 dark:text-slate-400">
-          {TWIST_INFO[island.twist].label}. {TWIST_INFO[island.twist].blurb}
-          {snapshot.practice ? ' Practice run.' : ''}
-        </p>
-      </header>
-      <div className="flex flex-wrap gap-x-4 border-y border-slate-300 py-1 text-[12px] dark:border-slate-700">
-        <span className="font-semibold">{board.finished ? 'Finished' : roundLabel(board.round)}</span>
-        <span>
-          standing {board.standing}/{board.players}
-        </span>
-        <span className="text-red-600 dark:text-red-400">{hearts}</span>
-        <span>gear {board.you.gear}</span>
-      </div>
-      <Board board={board} selected={target} onSelect={setSelected} />
-      {error ? <p className="text-[13px] font-medium text-red-700 dark:text-red-400">{error}</p> : null}
-      {board.finished ? (
-        <ResultCard snapshot={snapshot} results={results} busy={busy} onPractice={() => void show(() => getRun(true), true)} />
-      ) : (
-        <button
-          type="button"
-          disabled={busy || target === null}
-          onClick={() => {
-            if (target !== null) void show(() => postMove({ round: board.round, cell: target, practice: snapshot.practice }), snapshot.practice);
-          }}
-          className="self-start rounded bg-orange-600 px-4 py-2 font-semibold text-white disabled:opacity-40"
-        >
-          {busy ? 'Working...' : actionLabel(board, target)}
-        </button>
-      )}
-      {lastRound ? <RoundCard view={lastRound} seats={snapshot.seats} /> : null}
-    </main>
+    <GameScreen
+      snapshot={snapshot}
+      selected={selected}
+      busy={busy}
+      error={error}
+      onSelect={setSelected}
+      onConfirm={(cell) => void show(() => postMove({ round: snapshot.board.round, cell, practice: snapshot.practice }), snapshot.practice)}
+    />
   );
 };
 

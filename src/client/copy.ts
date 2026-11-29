@@ -214,3 +214,10 @@ export function playLabel(card: StartCard): string {
 export function leaderLine(row: BoardRow): string {
   return `${row.shared ? 'Joint ' : ''}${ordinal(row.place)} · ${row.gear} gear · ${plural(row.hearts, 'heart')}${row.late ? ' · late' : ''}`;
 }
+
+/** The one line a first-time player is given for where they are in the move. */
+export function coachLine(board: BoardView, choosing: boolean): string {
+  if (choosing) return 'Gear is compared before anyone picks up, so a crate cannot save you from a stronger player.';
+  if (board.round === 0) return 'The numbers on the map are gear. Collect more than the others before the last square.';
+  return 'The most gear on a square takes everything there. Anyone with less loses a heart.';
+}

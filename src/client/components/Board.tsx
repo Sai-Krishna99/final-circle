@@ -1,72 +1,94 @@
-import { SIZE, cellLabel, distance, type Cell } from '../../shared/engine/grid';
+import type { CSSProperties } from 'react';
+import { type Cell } from '../../shared/engine/grid';
 import type { BoardView } from '../../shared/view';
+import { bearing, cellModels, centre } from '../boardModel';
+import type { BoardMotion } from '../motion';
+import { pinSpot } from '../pins';
+import { IslandMap } from './IslandMap';
+import { Parachute, TrigPoint } from './icons';
 
 type BoardProps = {
   board: BoardView;
+  seed: string;
   selected: Cell | null;
+  motion: BoardMotion;
+  /** The player shared their square in the round just played. */
+  clash: boolean;
   onSelect: (cell: Cell) => void;
 };
 
 const COLUMNS = 'ABCDEFG'.split('');
+const ROWS = '1234567'.split('');
 
-/** The island: gear on the ground, crates, how many players stand where, and where the player may go. */
-export const Board = ({ board, selected, onSelect }: BoardProps) => {
-  const legal = new Set(board.legal);
-  const moving = board.round > 0 && !board.finished && board.you.standing;
+/** A point on the map: a square's centre, nudged by a few design pixels. */
+const spot = (cell: Cell, dx = 0, dy = 0): CSSProperties => {
+  const middle = centre(cell);
+  return { left: `calc(${middle.x}% + var(--u) * ${dx})`, top: `calc(${middle.y}% + var(--u) * ${dy})` };
+};
+
+/** The island with everything the player may see on it, and the squares they may choose. */
+export const Board = ({ board, seed, selected, motion, clash, onSelect }: BoardProps) => {
+  const cells = cellModels(board, selected, motion.previousZone);
+  const landed = board.you.position >= 0;
+  const here: Cell | null = landed ? board.you.position : selected;
+  const line = landed && selected !== null ? bearing(board.you.position, selected) : null;
+  const crowd = new Map<Cell, number>();
+  for (const pin of motion.pins) crowd.set(pin.cell, (crowd.get(pin.cell) ?? 0) + 1);
+  const seen = new Map<Cell, number>();
+  const shared = here !== null && landed && (crowd.get(here) ?? 0) > 0;
+
   return (
-    <div className="grid grid-cols-[14px_repeat(7,minmax(0,1fr))] gap-[3px] select-none">
+    <div className="fc-board">
       <span />
-      {COLUMNS.map((letter) => (
-        <span key={letter} className="text-center text-[10px] text-slate-500">
-          {letter}
-        </span>
-      ))}
-      {board.squares.map((square) => {
-        const cell = square.cell;
-        const crateNow = board.crates.find((crate) => crate.cell === cell && crate.round === board.round);
-        const crateNext = board.crates.find((crate) => crate.cell === cell && crate.round === board.round + 1);
-        const gone = distance(cell, board.lastSquare) > board.zone;
-        const isYou = board.you.position === cell;
-        const canPick = legal.has(cell);
-        const stronger = square.strongestOther !== null && square.strongestOther > board.you.gear;
-        const tone = selected === cell
-          ? 'bg-orange-300 dark:bg-orange-700 ring-2 ring-orange-500'
-          : gone
-            ? 'bg-purple-300/50 dark:bg-purple-950/60 opacity-60'
-            : 'bg-slate-200 dark:bg-slate-700';
-        return [
-          cell % SIZE === 0 ? (
-            <span key={`row-${cell}`} className="flex items-center justify-center text-[10px] text-slate-500">
-              {cell / SIZE + 1}
-            </span>
-          ) : null,
+      <div className="fc-axis-x" aria-hidden="true">
+        {COLUMNS.map((letter) => (
+          <span key={letter}>{letter}</span>
+        ))}
+      </div>
+      <div className="fc-axis-y" aria-hidden="true">
+        {ROWS.map((number) => (
+          <span key={number}>{number}</span>
+        ))}
+      </div>
+      <IslandMap seed={seed} summit={board.lastSquare} live={motion.live}>
+        {cells.map((cell) => (
           <button
-            key={cell}
+            key={cell.cell}
             type="button"
-            disabled={!canPick}
-            aria-label={cellLabel(cell)}
-            onClick={() => onSelect(cell)}
-            className={`relative aspect-square min-w-0 rounded-[3px] text-[10px] leading-none ${tone} ${canPick && moving ? 'ring-1 ring-orange-400' : ''} ${isYou ? 'outline outline-2 outline-orange-500' : ''} ${canPick ? 'cursor-pointer' : 'cursor-default'}`}
+            disabled={!cell.legal}
+            aria-label={`${cell.label}${cell.legal ? ', you can go here' : cell.storm ? ', in the storm' : ''}`}
+            aria-pressed={cell.selected}
+            onClick={() => onSelect(cell.cell)}
+            className={`fc-cell${cell.legal ? ' legal' : ''}${cell.selected ? ' selected' : ''}`}
+            style={{ left: `${cell.x}%`, top: `${cell.y}%` }}
           >
-            {cell === board.lastSquare ? <span className="absolute inset-[14%] rounded-full border border-dashed border-slate-500" /> : null}
-            {square.ground > 0 ? <span className="absolute left-[3px] top-[2px] font-semibold text-amber-700 dark:text-amber-300">{square.ground}</span> : null}
-            {crateNow ? (
-              <span className="absolute right-[2px] top-[2px] rounded-[2px] border border-amber-600 bg-amber-100 px-[2px] font-bold text-amber-800 dark:bg-amber-900 dark:text-amber-200">+{crateNow.gear}</span>
-            ) : crateNext ? (
-              <span className="absolute right-[2px] top-[2px] rounded-[2px] border border-dashed border-amber-600 px-[2px] text-amber-700 dark:text-amber-300">+{crateNext.gear}</span>
-            ) : null}
-            {square.players > 0 ? (
-              <span className="absolute inset-0 m-auto flex h-[46%] w-[46%] items-center justify-center rounded-full bg-slate-800 text-[11px] font-semibold text-white dark:bg-slate-200 dark:text-slate-900">
-                {square.players}
+            {cell.storm ? <span className={cell.stormNew ? 'fc-hatch new' : 'fc-hatch'} /> : null}
+            {cell.last ? <TrigPoint className="fc-trig" /> : null}
+            {cell.ground > 0 ? <span className="fc-ground">{cell.ground}</span> : null}
+            {cell.crateNow !== null ? (
+              <span className="fc-crate">
+                <Parachute />+{cell.crateNow}
+              </span>
+            ) : cell.crateNext !== null ? (
+              <span className="fc-crate next">
+                <Parachute />+{cell.crateNext}
               </span>
             ) : null}
-            {square.strongestOther !== null ? (
-              <span className={`absolute bottom-[1px] right-[2px] ${stronger ? 'font-bold text-purple-700 dark:text-purple-300' : 'text-slate-500 dark:text-slate-400'}`}>▲{square.strongestOther}</span>
-            ) : null}
-            {isYou ? <span className="absolute bottom-[1px] left-[2px] text-[8px] font-bold text-orange-600 dark:text-orange-400">YOU</span> : null}
-          </button>,
-        ];
-      })}
+            {cell.others > 0 && cell.strongest !== null ? <span className={cell.stronger ? 'fc-max hot' : 'fc-max'}>▲{cell.strongest}</span> : null}
+          </button>
+        ))}
+        <div className="fc-layer">
+          {line ? <span className="fc-bearing" style={{ ...spot(board.you.position), width: `${line.length}%`, transform: `rotate(${line.angle}deg)` }} /> : null}
+          {motion.pins.map((pin) => {
+            const index = seen.get(pin.cell) ?? 0;
+            seen.set(pin.cell, index + 1);
+            const place = pinSpot(index, crowd.get(pin.cell) ?? 1, landed && pin.cell === board.you.position);
+            return <span key={pin.id} className={pin.gone ? 'fc-pin gone' : 'fc-pin'} style={spot(pin.cell, place.dx, place.dy + 2)} />;
+          })}
+          {clash && motion.live && landed ? <span key={`clash-${board.round}`} className="fc-pulse" style={spot(board.you.position)} /> : null}
+          {here !== null ? <span className={landed ? 'fc-me' : 'fc-me ghost'} style={spot(here, shared ? -9 : 0, 11)} /> : null}
+        </div>
+      </IslandMap>
     </div>
   );
 };

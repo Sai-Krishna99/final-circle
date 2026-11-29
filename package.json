@@ -11,6 +11,7 @@
     "lint": "eslint 'src/**/*.{ts,tsx}'",
     "login": "devvit login",
     "prettier": "prettier --write .",
+    "preview": "vite build && tsx tools/preview.ts",
     "test": "vitest run",
     "typecheck": "tsc --build"
   },
@@ -20,6 +21,8 @@
   "dependencies": {
     "@devvit/start": "0.15.6",
     "@devvit/web": "0.15.6",
+    "@fontsource/barlow": "^5.3.0",
+    "@fontsource/barlow-condensed": "^5.3.0",
     "@hono/node-server": "2.1.6",
     "devvit": "0.15.6",
     "hono": "4.13.17",
@@ -39,6 +42,7 @@
     "globals": "17.14.0",
     "prettier": "3.9.10",
     "tailwindcss": "4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",
     "vite": "8.3.7",
