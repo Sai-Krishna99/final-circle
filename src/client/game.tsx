@@ -1,9 +1,25 @@
 import './index.css';
 
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { navigateTo } from '@devvit/web/client';
 import { useCounter } from './hooks/useCounter';
+
+// TEMPORARY: shows what the storage probe found. Remove with the counter demo.
+const Probe = () => {
+  const [text, setText] = useState('Running the storage probe...');
+  useEffect(() => {
+    fetch('/api/probe')
+      .then((res) => res.json())
+      .then((data: unknown) => setText(JSON.stringify(data, null, 1)))
+      .catch((error: unknown) => setText(`Probe failed: ${String(error)}`));
+  }, []);
+  return (
+    <pre className="w-full max-w-xl max-h-64 overflow-auto text-[11px] leading-tight p-2 rounded bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100">
+      {text}
+    </pre>
+  );
+};
 
 export const App = () => {
   const { count, username, loading, increment, decrement } = useCounter();
@@ -45,6 +61,7 @@ export const App = () => {
           +
         </button>
       </div>
+      <Probe />
       <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-3 text-[0.8em] text-gray-600 dark:text-gray-400">
         <button
           className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
