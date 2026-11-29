@@ -123,3 +123,37 @@ export function leaderLine(row: BoardRow): string;
 - [ ] `tools/preview.ts`: serve `dist/client` and mount `createGameApi` over `MemoryStore` with a fixed session and a few finished runs by other names.
 - [ ] Play a full run in a browser at 390x844, 390x640 and desktop width, light and dark. Fix what does not fit.
 - [ ] Commit `chore: add a local preview of the game screens`.
+
+---
+
+## Changes after the final review
+
+The whole-branch review (2026-11-28) found no Critical, three Important and seventeen Minor items. What changed, and what the next plan inherits:
+
+**Fixed, each test-first**
+
+- The card under the map is a wrapping column: a line that does not fit is dropped whole, last line first. Order is headline, crate report, players, look-ahead, coaching. Below 776px tall the map gives the card about 205px.
+- A shared place reads as a small "Joint" above the ordinal, and the leaderboard never lists more than five rows (the player's own row always among them), so the result fits from 640px tall.
+- The core rule is taught on the landing card; later cards carry a shorter reminder. `coachLine(board, choosing)` is unit tested.
+- A finished result still shows when the leaderboard fails to load (`resultsFor`).
+- Wording: a win on hearts says so; advice is not given for a heart lost on the last square, and never mentions the ▲ number under fog; the missed-crate distance is measured from the square the player stood on when the move began; "won the previous island".
+- The knoll is placed away from the summit, so a central last square keeps its bands.
+- `IslandSummary.lastSquare` exists and the start card shows the island's own map with the real last square in view.
+- Map text has a floor of 9.5px.
+- After the owner's check on Reddit: first-run players keep the map key from 700px tall; ▲ numbers at full strength; gear lost to the storm is dimmed; route stops on one square sit side by side (`sideBySide`); an unclaimed crate reads "The storm has it now."
+
+**Decided, not built**
+
+- The winner's route and the result comment stay out until the Reddit-layer plan (spec 8.5 and 8.6 are unmet until then).
+- The theme follows the device, because the web view exposes nothing else.
+- Fit was measured by hand in Chrome at 390x640, 700, 741, 776, 844 and 360x640. There is no automated fit check.
+
+**Left for a later plan**
+
+- The practice marker can be cut short at 360 wide or with a long twist name.
+- `100dvh` has no `vh` fallback.
+- Square labels for screen readers omit gear, crate and players; the move card is not a live region; the result toggles are 34px tall.
+- Heart slots read the twist's default rules, not the island's pinned rules.
+- On a practice result the highlighted landing is the practice landing.
+- A player who goes out never sees the list of players for that round, only the reason.
+- Behaviour on a real phone web view (expanded height, `dvh`, inline height) is unverified.
