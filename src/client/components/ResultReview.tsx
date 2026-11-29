@@ -66,12 +66,12 @@ export const ResultReview = ({ snapshot, landings, view, onView }: ResultReviewP
       </IslandMap>
       <div className="fc-aside">
         {offered.length > 1 ? (
-          <div className="fc-seg" role="group" aria-label="What the map shows">
+          <div className="fc-views" role="group" aria-label="What the map shows">
             {offered.map((option) => (
               <button
                 key={option.view}
                 type="button"
-                className={option.view === shown ? 'fc-seg-item on' : 'fc-seg-item'}
+                className={option.view === shown ? 'fc-view on' : 'fc-view'}
                 aria-label={option.full}
                 aria-pressed={option.view === shown}
                 onClick={() => onView(option.view)}

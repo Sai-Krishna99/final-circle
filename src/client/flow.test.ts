@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ResultsView, RunSnapshot } from '../shared/protocol';
 import { ApiFailure } from './api';
-import { resultsFor, withRecovery } from './flow';
+import { postOnce, resultsFor, withRecovery } from './flow';
 
 const snapshot = (round: number): RunSnapshot => ({ board: { round } } as RunSnapshot);
 
@@ -53,5 +53,22 @@ describe('resultsFor', () => {
 
   it('still lets the result show when the leaderboard cannot be loaded', async () => {
     expect(await resultsFor(finished, async () => { throw new TypeError('Failed to fetch'); })).toBeNull();
+  });
+});
+
+describe('postOnce', () => {
+  it('finishes quietly when the comment is posted', async () => {
+    let posts = 0;
+    await postOnce(async () => { posts++; });
+    expect(posts).toBe(1);
+  });
+
+  it('treats a result that is already posted as posted', async () => {
+    await expect(postOnce(async () => { throw new ApiFailure('state', 'You have already posted this result.'); })).resolves.toBeUndefined();
+  });
+
+  it('passes on any other failure, so the player can try again', async () => {
+    await expect(postOnce(async () => { throw new ApiFailure('server', 'Something went wrong. Try again.'); })).rejects.toThrow('Something went wrong. Try again.');
+    await expect(postOnce(async () => { throw new Error('offline'); })).rejects.toThrow('offline');
   });
 });

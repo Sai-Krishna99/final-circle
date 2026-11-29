@@ -765,13 +765,13 @@ body {
   gap: 6px;
 }
 /* One row of views for the small map. The winner's route is drawn in ink, the player's in their colour. */
-.fc-seg {
+.fc-views {
   display: flex;
   border: 1.5px solid var(--ink);
   border-radius: 3px;
   overflow: hidden;
 }
-.fc-seg-item {
+.fc-view {
   appearance: none;
   flex: 1;
   min-width: 0;
@@ -786,10 +786,10 @@ body {
   text-transform: uppercase;
   cursor: pointer;
 }
-.fc-seg-item:first-child {
+.fc-view:first-child {
   border-left: 0;
 }
-.fc-seg-item.on {
+.fc-view.on {
   background: var(--ink);
   color: var(--ground);
 }

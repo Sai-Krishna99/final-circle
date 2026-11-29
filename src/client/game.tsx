@@ -8,7 +8,7 @@ import type { ResultsView, RunSnapshot } from '../shared/protocol';
 import { getResults, getRun, postMove, postResult } from './api';
 import { GameScreen } from './components/GameScreen';
 import { ResultScreen } from './components/ResultScreen';
-import { resultsFor, withRecovery } from './flow';
+import { postOnce, resultsFor, withRecovery } from './flow';
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
 
@@ -43,7 +43,7 @@ export const App = () => {
     setBusy(true);
     setError(null);
     try {
-      await postResult();
+      await postOnce(postResult);
       setResults((shown) => (shown ? { ...shown, commented: true } : shown));
     } catch (failure) {
       setError(messageOf(failure));

@@ -141,12 +141,12 @@ describe('result screen', () => {
     expect(markup).toContain('aria-label="Your route"');
     expect(markup).toContain('aria-label="Winner&#x27;s route"');
     expect(markup).toContain('aria-label="Where everyone landed"');
-    expect(count(markup, 'class="fc-seg-item')).toBe(3);
+    expect(count(markup, 'class="fc-view"') + count(markup, 'class="fc-view on"')).toBe(3);
   });
 
   it('shows no switch when the route is the only view', () => {
-    expect(screen(finished, { ...results, landings: null })).not.toContain('fc-seg');
-    expect(screen(finished, null)).not.toContain('fc-seg');
+    expect(screen(finished, { ...results, landings: null })).not.toContain('fc-views');
+    expect(screen(finished, null)).not.toContain('fc-views');
   });
 
   it('draws the winner\'s stops in ink and names the winner', () => {
