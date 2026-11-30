@@ -929,11 +929,16 @@ body {
   font: 700 13px/1 var(--label);
   color: var(--ink2);
 }
-.fc-one-line {
+/* Who won the match. It may take two lines beside the map; only short windows hold it to one. */
+.fc-winner-line {
   margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+@media (max-height: 700px) {
+  .fc-winner-line {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 /* A link that reads as text: used for the way to today's island. */
 .fc-link {

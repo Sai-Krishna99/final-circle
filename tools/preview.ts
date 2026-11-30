@@ -1,6 +1,7 @@
 // A local preview of the game screens: the built client served next to the real game service,
 // with storage held in memory. Run `npm run preview`, then open http://localhost:5180/game.html.
 // PREVIEW_DONE=1 opens on a finished run. PREVIEW_OLD=1 shows yesterday's island, with a link to today's.
+// PREVIEW_EMPTY=1 seeds no other players, so every opponent is a labelled house player.
 // Nothing here ships: Reddit serves the app in production.
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -21,7 +22,7 @@ const player = (name: string) => ({ userId: `t2_${name}`, username: name, now: D
 
 // A few finished runs, so there are recorded routes to play against and a leaderboard to read.
 const others = ['saltmarsh', 'pine_and_tar', 'quiet_otter', 'drift_marlow'];
-for (const [index, name] of others.entries()) await playOut(service, player(name), islandId, index % 2 === 0 ? greedy : reckless);
+if (!process.env.PREVIEW_EMPTY) for (const [index, name] of others.entries()) await playOut(service, player(name), islandId, index % 2 === 0 ? greedy : reckless);
 if (process.env.PREVIEW_DONE) await playOut(service, player(process.env.PREVIEW_USER ?? 'you'), islandId, reckless);
 
 const app = new Hono();

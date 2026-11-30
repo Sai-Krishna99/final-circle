@@ -81,7 +81,7 @@ export const ResultReview = ({ snapshot, landings, view, onView }: ResultReviewP
             ))}
           </div>
         ) : null}
-        {rival ? <p className="fc-small fc-one-line">{winnerLine(snapshot)}</p> : null}
+        {rival ? <p className="fc-small fc-winner-line">{winnerLine(snapshot)}</p> : null}
         <ul className="fc-steps">
           {counts ? (
             <li>

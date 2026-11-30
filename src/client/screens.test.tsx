@@ -239,7 +239,7 @@ describe('result screen', () => {
     const markup = renderToStaticMarkup(<ResultReview snapshot={beaten} landings={results.landings} view="winner" onView={noop} />);
     expect(count(markup, 'class="fc-stop rival"')).toBe(5);
     expect(count(markup, 'class="fc-leg rival"')).toBeGreaterThanOrEqual(3);
-    expect(markup).toContain('<p class="fc-small fc-one-line">Match winner: ann</p>');
+    expect(markup).toContain('<p class="fc-small fc-winner-line">Match winner: ann</p>');
     expect(markup).toContain('8 gear');
     const landed = renderToStaticMarkup(<ResultReview snapshot={beaten} landings={results.landings} view="landings" onView={noop} />);
     expect(landed).toContain('busiest');
