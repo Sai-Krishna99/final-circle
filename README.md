@@ -2,7 +2,9 @@
 
 Final Circle is a daily battle royale for Reddit, played in five quick rounds. Every day a new island is posted. You land, make three moves and walk to the last square, one tap at a time, against 23 opponents: the recorded runs of redditors who played that island before you, with clearly labelled house players in any seat not yet filled.
 
-It is a Devvit Web app, built for Reddit's Game of the Day hackathon. App page: https://developers.reddit.com/apps/final-circle
+Play today's island at https://www.reddit.com/r/FinalCircleGame
+
+A Devvit Web app, built for Reddit's Game of the Day hackathon. App page: https://developers.reddit.com/apps/final-circle
 
 ## How to play
 
@@ -20,7 +22,7 @@ Between rounds the storm closes in, and squares it covers can no longer be enter
 - The player with the most gear takes everything on the square, crate included. Players level on the most gear split it, each share rounded up.
 - Everyone on the square with less gear loses a heart. You start with two. With none left you are out.
 
-The skill is reading where the crowd will go: take the quiet square, or contest the crate. Places go by how far you got, then gear, then hearts.
+The skill is reading the crowd: take the quiet square, or contest the crate. Places go by how far you got, then gear, then hearts.
 
 ### After the run
 
