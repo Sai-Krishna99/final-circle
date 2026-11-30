@@ -1041,6 +1041,11 @@ body {
   flex-direction: column;
   gap: 12px;
 }
+/* What the game is, for someone who has never seen it. */
+.fc-pitch {
+  margin: 0;
+  font: 500 15px/1.35 var(--text);
+}
 .fc-facts {
   display: flex;
   gap: 10px;

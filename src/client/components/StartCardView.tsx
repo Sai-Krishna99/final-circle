@@ -16,7 +16,12 @@ type StartCardViewProps = {
 };
 
 /** What the post shows in the feed: the island as a map sheet, and one button. */
-export const StartCardView = ({ card, error, onPlay, onToday }: StartCardViewProps) => {
+export const StartCardView = ({
+  card,
+  error,
+  onPlay,
+  onToday,
+}: StartCardViewProps) => {
   const today = card?.today ?? null;
   // The sheet is the island's own map, slid so its last square sits in view.
   const summit = card ? centre(card.island.lastSquare) : null;
@@ -66,6 +71,12 @@ export const StartCardView = ({ card, error, onPlay, onToday }: StartCardViewPro
           {error ? <p className="fc-error">{error}</p> : null}
           {card ? (
             <>
+              {card.yours ? null : (
+                <p className="fc-pitch">
+                  Land, move three times, and reach the last square with the
+                  most gear. 23 others are trying to do the same.
+                </p>
+              )}
               <div>
                 <span className="fc-cap">
                   Twist · {TWIST_INFO[card.island.twist].label}
@@ -118,11 +129,17 @@ export const StartCardView = ({ card, error, onPlay, onToday }: StartCardViewPro
                   {playLabel(card)}
                 </button>
                 {today ? (
-                  <button type="button" className="fc-link" onClick={() => onToday(today.url)}>
+                  <button
+                    type="button"
+                    className="fc-link"
+                    onClick={() => onToday(today.url)}
+                  >
                     {todayLabel(today)}
                   </button>
                 ) : (
-                  <span className="fc-small">Five rounds, about a minute. One official run per island.</span>
+                  <span className="fc-small">
+                    Five rounds, about a minute. One official run per island.
+                  </span>
                 )}
               </div>
             </>

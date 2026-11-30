@@ -361,6 +361,14 @@ describe('start card', () => {
     expect(markup).toContain('Play this island');
   });
 
+  it('says what the game is in one line, until the visitor has played', () => {
+    const pitch = 'Land, move three times, and reach the last square with the most gear. 23 others are trying to do the same.';
+    expect(start(card())).toContain(pitch);
+    expect(start(card({ loggedIn: false }))).toContain(pitch);
+    expect(start(card({ inProgress: true }))).toContain(pitch);
+    expect(start(card({ yours: { username: 'you', place: 2, shared: false, gear: 9, hearts: 1, late: false } }))).not.toContain(pitch);
+  });
+
   it('leaves out what it does not know', () => {
     const markup = start(card({ played: 0, yesterday: null, streak: 1 }));
     expect(markup).toContain('Be the first to land');
