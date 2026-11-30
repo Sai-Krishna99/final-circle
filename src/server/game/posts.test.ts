@@ -267,3 +267,15 @@ describe('storage that fails at the wrong moment', () => {
     expect(titles).toHaveLength(1);
   });
 });
+
+describe('a deleted post that is opened again', () => {
+  it('keeps its own island and is never linked to as an island\'s post', async () => {
+    await createDailyPost(deps, during(DAY1));
+    await store.removePost('t3_post1');
+    expect(await islandForPost(store, 't3_post1', during(DAY2))).toBe(DAY1);
+    expect(await store.getIslandPost(DAY1)).toBeNull();
+    await store.removePost('t3_stray');
+    await islandForPost(store, 't3_stray', during(DAY2));
+    expect(await store.getIslandPost(DAY2)).toBeNull();
+  });
+});

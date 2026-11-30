@@ -16,6 +16,7 @@ export class MemoryStore implements GameStore {
   private readonly winners = new Map<string, RouteRecord>();
   private readonly postIslands = new Map<string, string>();
   private readonly islandPosts = new Map<string, string>();
+  private readonly removedPosts = new Set<string>();
   private readonly comments = new Set<string>();
   private readonly threads = new Map<string, string>();
   private readonly commentUrls = new Map<string, string>();
@@ -156,8 +157,12 @@ export class MemoryStore implements GameStore {
   async removePost(postId: string): Promise<void> {
     const islandId = this.postIslands.get(postId);
     if (islandId !== undefined && this.islandPosts.get(islandId) === postId) this.islandPosts.delete(islandId);
-    this.postIslands.delete(postId);
     this.threads.delete(postId);
+    this.removedPosts.add(postId);
+  }
+
+  async isPostRemoved(postId: string): Promise<boolean> {
+    return this.removedPosts.has(postId);
   }
 
   async removeComment(commentId: string, postId: string): Promise<void> {

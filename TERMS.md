@@ -8,7 +8,7 @@ Final Circle is a free game played inside Reddit, made by an independent develop
 
 ## Playing fair
 
-You get one official run per island. Do not use scripts or more than one account to change results.
+You get one official run per island while its results are kept. Do not use scripts or more than one account to change results.
 
 ## Your comments
 

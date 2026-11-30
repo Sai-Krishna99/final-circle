@@ -109,3 +109,24 @@ onReport: (() => void) | null;
 - [ ] Preview at the six sizes: the help sheet's three pages, game and result screens unchanged.
 - [ ] Upload with `npm run dev`. On r/final_circle_dev: a run still loads and finishes (expiry writes accepted); delete a result comment on Reddit and see the button offer to post again.
 - [ ] Commit `docs: trim the README and describe data retention`.
+
+---
+
+## Changes after the final review
+
+The whole-branch review (2026-11-29) found one Critical and five Important items.
+
+**Different from the plan as written**
+
+- Retention is not "30 days after each key was last written". Everything stored about an island (runs, the route gate, routes, the recent and leaderboard sets, landing counts, the winner, comment claims, addresses and the comment index) expires together, at the end of the 30-day period, counted from the island's opening, in which it was written. `RedisStore` has `island(islandId)` and `islandSeconds(islandId)` for this. Only player stats keep a sliding 30 days from their last save. The plan's version let a later run by anyone keep an earlier player's id alive, and let a player's run expire while their leaderboard row stayed.
+- `removePost` keeps which island the post showed and marks the post removed (`fc:post-removed:<id>`, `isPostRemoved`). `islandForPost` never links a removed post as an island's post.
+- The privacy policy has a "Why" entry and states retention as "no later than 30 days after you play". `tools/legal.ts` writes `PRIVACY.md` and `TERMS.md` from `src/client/legal.ts`.
+- The help sheet's heading takes focus when the page changes.
+- The server does not log the commenter's name or the comment's address.
+
+**Still open**
+
+- On Reddit: whether the expiry writes are accepted and whether the delete triggers fire as expected. Watch the playtest log and play a run after the upload.
+- Something written late in an island's 30-day period lives less than 30 days.
+- Delete events are not told apart by who deleted; a removed thread is not re-created; a deleted daily post is not re-posted automatically.
+- The privacy policy and terms have not been read by a lawyer.

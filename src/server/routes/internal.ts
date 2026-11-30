@@ -73,7 +73,8 @@ export function createInternalApi(deps: InternalDeps): Hono {
   internal.post('/triggers/on-comment-delete', async c => {
     try {
       const { postId, commentId } = await idsFrom(c.req);
-      if (postId && commentId) await deps.removeComment(commentId, postId);
+      // A result comment is found by its own id; the post only matters for a results thread.
+      if (commentId) await deps.removeComment(commentId, postId ?? '');
       return c.json<TriggerResponse>({ status: 'success' });
     } catch (error) {
       console.error('Forgetting a deleted comment failed:', error);

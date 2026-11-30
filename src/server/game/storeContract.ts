@@ -184,19 +184,23 @@ export function describeStore(name: string, make: () => GameStore): void {
       expect(await store.getCommentUrl('2026-12-02', 't2_ann')).toBeNull();
     });
 
-    it('forgets a deleted post, and the island\'s link to it only if it was that post', async () => {
+    it('forgets a deleted post\'s thread and the island\'s link to it, and remembers that it was deleted', async () => {
       await store.setPostIsland('t3_first', ISLAND);
       await store.setPostThread('t3_first', 't1_thread');
       await store.setIslandPost(ISLAND, 't3_first');
       await store.setPostIsland('t3_second', ISLAND);
+      expect(await store.isPostRemoved('t3_second')).toBe(false);
       await store.removePost('t3_second');
-      expect(await store.getPostIsland('t3_second')).toBeNull();
+      expect(await store.isPostRemoved('t3_second')).toBe(true);
       expect(await store.getIslandPost(ISLAND)).toBe('t3_first');
       await store.removePost('t3_first');
-      expect(await store.getPostIsland('t3_first')).toBeNull();
       expect(await store.getPostThread('t3_first')).toBeNull();
       expect(await store.getIslandPost(ISLAND)).toBeNull();
+      // Which island the post showed is kept, so it is never handed a different one.
+      expect(await store.getPostIsland('t3_first')).toBe(ISLAND);
       await store.removePost('t3_unknown');
+      expect(await store.isPostRemoved('t3_unknown')).toBe(true);
+      expect(await store.isPostRemoved('t3_never_seen')).toBe(false);
     });
 
     it('forgets a deleted result comment and lets the player post again, keeping the result', async () => {

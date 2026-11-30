@@ -77,7 +77,7 @@ export async function islandForPost(store: GameStore, postId: string, now: numbe
     await store.setPostIsland(postId, islandId);
   }
   // A post made before islands recorded their post, or whose record failed, is recorded when it is opened.
-  if (!(await store.getIslandPost(islandId))) await store.setIslandPost(islandId, postId);
+  if (!(await store.getIslandPost(islandId)) && !(await store.isPostRemoved(postId))) await store.setIslandPost(islandId, postId);
   return islandId;
 }
 

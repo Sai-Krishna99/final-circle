@@ -21,7 +21,6 @@ export async function submitPost(title: string): Promise<string> {
 /** Comments for the visitor. Until Reddit approves the app, Reddit posts it from the app account unless the visitor owns the app. */
 export async function submitUserComment(parentId: string, text: string): Promise<{ id: string; url: string }> {
   const comment = await reddit.submitComment({ id: parentId as `t1_${string}` | `t3_${string}`, text, runAs: 'USER' });
-  console.log(`Result comment ${comment.id} posted by ${comment.authorName} under ${parentId}: ${comment.url}`);
   return { id: comment.id, url: comment.url };
 }
 

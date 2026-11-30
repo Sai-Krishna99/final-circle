@@ -102,8 +102,12 @@ export interface GameStore {
   hasCommented(islandId: string, userId: string): Promise<boolean>;
   /** Records a player's result comment: its address, and an index from the comment back to the player. */
   setComment(islandId: string, userId: string, comment: { id: string; url: string }): Promise<void>;
-  /** Forgets everything stored about a post: its island, its results thread, and the island's link to it. */
+  /**
+   * Forgets a deleted post's results thread and the island's link to it, and remembers that the post
+   * was deleted. Which island it showed is kept, so the post is never given a different one.
+   */
   removePost(postId: string): Promise<void>;
+  isPostRemoved(postId: string): Promise<boolean>;
   /**
    * Forgets a comment Reddit says was deleted. For a result comment that is its address, its index
    * and the claim, so the player may post again. For a post's results thread it is the thread record.

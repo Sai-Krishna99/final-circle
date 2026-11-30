@@ -72,6 +72,10 @@ describe('README.md', () => {
     expect(readme.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(1000);
   });
 
+  it('still covers the moderator\'s way to post an island', () => {
+    expect(readme).toContain('subreddit menu');
+  });
+
   it('points to the privacy policy and the terms', () => {
     expect(readme).toContain('(PRIVACY.md)');
     expect(readme).toContain('(TERMS.md)');

@@ -26,7 +26,7 @@ The skill is reading where the crowd will go: take the quiet square, or contest 
 
 The result says where you placed and why in one sentence, and names one thing to try next time. A small map shows your route, the route of the player who won your match, and where everyone landed. Below it is the island's leaderboard.
 
-One run per island is official. After it you can play again for practice; practice runs never reach the leaderboard.
+One run per island is official. After it you can play again for practice, which never reaches the leaderboard.
 
 ## What other redditors add
 
@@ -49,7 +49,7 @@ A new island, built from the date: its name, ground gear, last square and crates
 | Fog bank | You can see how many players are on a square, not their gear. |
 | Double drop | Two crates of 3 land on Move 2, and the last crate is worth 6. |
 
-The day's island is posted automatically just after 00:00 UTC. An old post is never a dead end: it keeps its own island, anyone who has not played it still gets their official run (marked as late), and its result links to today's island.
+The day's island is posted automatically just after 00:00 UTC; a moderator can also post it from the subreddit menu. An old post is never a dead end: it keeps its own island, anyone who has not played it still gets their official run (marked as late), and its result links to today's island.
 
 ## Fair play
 
@@ -60,14 +60,14 @@ The day's island is posted automatically just after 00:00 UTC. An old post is ne
 
 ## Playing comfortably
 
-- Works in light and dark, phone first, with no scrolling inside the post.
-- Coaching appears during your first official run only. "How it works" is one tap away during a run and on the result.
+- Works in light and dark, phone first, with no scrolling in the feed.
+- Coaching appears on your first official run. "How it works" is one tap away during a run and on the result.
 - Sound is off until you turn it on. All sounds are synthesised; nothing is downloaded.
 - Squares are described in words for screen readers, controls show keyboard focus, and motion respects the device's reduce-motion setting.
 
 ## Your data
 
-The game stores your username and user ID, the squares you chose, your result and your streak, in Reddit's own storage for apps. Nothing is sent anywhere else. Everything about a run is deleted automatically within 30 days of the last run on that island, so an island's leaderboard lasts about a month.
+The game stores your username and user ID, the squares you chose, your result and your streak, in Reddit's own storage for apps. Nothing is sent anywhere else. Everything about your runs on an island is deleted automatically no later than 30 days after you play, so an island's leaderboard lasts about a month.
 
 The full text is in the game under "How it works", and here: [privacy policy](PRIVACY.md), [terms](TERMS.md). "Report a problem", in the same place, messages the subreddit's moderators.
 

@@ -12,7 +12,11 @@ export interface LegalEntry {
 export const PRIVACY: LegalEntry[] = [
   {
     title: 'What the game stores',
-    text: 'When you play, Final Circle stores your Reddit username and user ID, the squares you chose, your result, and your streak and win counts. If you post your result as a comment, it also stores where that comment is.',
+    text: 'When you play, Final Circle stores your Reddit username and user ID, the squares you chose, when you started and finished, your result, and your streak, run and win counts. If you post your result as a comment, it also stores that comment\'s ID and address. Your sound setting is kept in your browser only.',
+  },
+  {
+    title: 'Why',
+    text: 'Only to run the game: to resume your run, rank the leaderboard, put your run in other players\' lobbies and count your streak.',
   },
   {
     title: 'Where it is kept',
@@ -24,11 +28,11 @@ export const PRIVACY: LegalEntry[] = [
   },
   {
     title: 'How long it is kept',
-    text: 'Everything about a run is deleted automatically within 30 days of the last run on that island. Your streak and win counts are deleted 30 days after your last run. If you delete your Reddit account, what the game stored about you is gone within those 30 days.',
+    text: 'Everything the game stores about your runs on an island, including your place on its leaderboard and the record of a result comment, is deleted automatically no later than 30 days after you play. Your streak and counts are deleted 30 days after your last finished official run. If you delete your Reddit account, everything the game stored about you is gone within 30 days. A winner\'s flair and any result comment are on Reddit, not in the game, and stay there under Reddit\'s rules.',
   },
   {
     title: 'Comments',
-    text: 'The game posts a comment for you only when you press the button. It is an ordinary Reddit comment that you can delete on Reddit. When you do, the game forgets it.',
+    text: 'The game posts a comment for you only when you press the button. It is an ordinary Reddit comment. If it was posted from your account you can delete it on Reddit, and the game then forgets it.',
   },
   {
     title: 'Questions',
@@ -43,7 +47,7 @@ export const TERMS: LegalEntry[] = [
   },
   {
     title: 'Playing fair',
-    text: 'You get one official run per island. Do not use scripts or more than one account to change results.',
+    text: 'You get one official run per island while its results are kept. Do not use scripts or more than one account to change results.',
   },
   {
     title: 'Your comments',

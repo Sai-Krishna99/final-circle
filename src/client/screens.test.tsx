@@ -119,7 +119,7 @@ describe('how it works', () => {
     expect(markup).toContain('role="dialog"');
     expect(markup).toContain('aria-modal="true"');
     expect(markup).toContain('aria-labelledby="fc-help-title"');
-    expect(markup).toContain('<h2 id="fc-help-title"');
+    expect(markup).toMatch(/<h2 id="fc-help-title"[^>]*tabindex="-1"/);
     expect(markup).toContain('How it works');
     for (const title of ['The goal', 'A round', 'Sharing a square', 'Hearts', 'Crates and the storm', 'One official run', 'This island']) expect(markup).toContain(title);
     expect(markup).toContain('The last crate is worth 8.');

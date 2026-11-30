@@ -88,6 +88,11 @@ describe('delete triggers', () => {
     expect(removed).toEqual(['comment t1_gone on t3_post']);
   });
 
+  it('forgets a deleted comment even when the event does not say which post it was on', async () => {
+    await post(createInternalApi(deps), '/triggers/on-comment-delete', { commentId: 't1_gone' });
+    expect(removed).toEqual(['comment t1_gone on ']);
+  });
+
   it('does nothing, and says so plainly, when the event names nothing or is not JSON', async () => {
     for (const [path, body] of [['/triggers/on-post-delete', {}], ['/triggers/on-comment-delete', { commentId: 7 }], ['/triggers/on-post-delete', 'not json']] as const) {
       const response = await post(createInternalApi(deps), path, body);

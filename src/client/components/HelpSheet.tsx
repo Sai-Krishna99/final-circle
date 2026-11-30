@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { IslandSummary } from '../../shared/protocol';
 import { howItWorks } from '../copy';
 import { PRIVACY, TERMS } from '../legal';
@@ -23,6 +23,13 @@ const HEADING: Record<Page, string> = {
  */
 export const HelpSheet = ({ island, onClose, onReport }: HelpSheetProps) => {
   const [page, setPage] = useState<Page>('rules');
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // The link that changed the page is gone once it has, so focus moves to the new page's heading.
+  const show = (next: Page): void => {
+    setPage(next);
+    heading.current?.focus();
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -47,7 +54,7 @@ export const HelpSheet = ({ island, onClose, onReport }: HelpSheetProps) => {
       aria-labelledby="fc-help-title"
     >
       <header className="fc-head">
-        <h2 id="fc-help-title" className="fc-name">
+        <h2 id="fc-help-title" className="fc-name" ref={heading} tabIndex={-1}>
           {HEADING[page]}
         </h2>
         {/* The sheet was asked for, so focus belongs on the way out of it. */}
@@ -69,14 +76,14 @@ export const HelpSheet = ({ island, onClose, onReport }: HelpSheetProps) => {
             <button
               type="button"
               className="fc-link"
-              onClick={() => setPage('privacy')}
+              onClick={() => show('privacy')}
             >
               Privacy
             </button>
             <button
               type="button"
               className="fc-link"
-              onClick={() => setPage('terms')}
+              onClick={() => show('terms')}
             >
               Terms
             </button>
@@ -90,7 +97,7 @@ export const HelpSheet = ({ island, onClose, onReport }: HelpSheetProps) => {
           <button
             type="button"
             className="fc-link"
-            onClick={() => setPage('rules')}
+            onClick={() => show('rules')}
           >
             Back to the rules
           </button>
